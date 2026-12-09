@@ -11,13 +11,14 @@ import { localForges } from './local-forges.mjs';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const {values} = parseArgs({options: {
   from: {type: 'string', default: 'github'}, to: {type: 'string', default: 'gitlab'},
+  'persistent-scenario': {type: 'boolean'},
   matrix: {type: 'boolean'}, 'keep-failure': {type: 'boolean'}, out: {type: 'string'},
 }});
 if (values.out) mkdirSync(resolve(values.out), {recursive: true});
 const dir = mkdtempSync(join(values.out ? resolve(values.out) : tmpdir(), 'gfrm-e2e-'));
 const git = (...args) => execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
 const report = {schema_version: 1, scenario: policy.scenario, from: values.from, to: values.to,
-  head_sha: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain')), status: 'pending',
+  case_id: values['persistent-scenario'] ? 'bad-path' : 'happy-path', head_sha: git('rev-parse', 'HEAD'), dirty: Boolean(git('status', '--porcelain')), status: 'pending',
   wizard_start: 'pending', ci_run_id: process.env.GITHUB_RUN_ID || null,
   ci_run_attempt: process.env.GITHUB_RUN_ATTEMPT || null, artifacts: []};
 const save = () => writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
@@ -47,13 +48,14 @@ try {
   }
   const version = JSON.parse(execFileSync(tool, [...prefix, '--version', '--machine'], {cwd: root, encoding: 'utf8'}));
   if (version.frameworkVersion !== sdk) throw new Error('Expected Flutter ' + sdk + ', found ' + version.frameworkVersion);
-  fixture = await localForges(dir, {keepFailure: values['keep-failure']});
+  const persistent = Boolean(values['persistent-scenario']);
+  fixture = await localForges(dir, {keepFailure: persistent || values['keep-failure'], expectPersistent: persistent});
   const xcconfig = join(dir, 'pilot.xcconfig');
   writeFileSync(xcconfig, 'MACOSX_DEPLOYMENT_TARGET = 12.0\n');
   const started = Date.now();
   const log = createWriteStream(join(dir, 'flutter.log'));
   const args = [...prefix, 'test', '--no-pub', '-d', 'macos', '--reporter', 'expanded',
-    '--dart-define=GFRM_E2E_PORT=' + fixture.port, 'integration_test/retry_failed_tags_test.dart'];
+    '--dart-define=GFRM_EXPECT_PERSISTENT=' + persistent, '--dart-define=GFRM_E2E_PORT=' + fixture.port, 'integration_test/retry_failed_tags_test.dart'];
   child = spawn(tool, args, {cwd: join(root, 'gui'), env: {...process.env, FLUTTER_SUPPRESS_ANALYTICS: 'true', COCOAPODS_DISABLE_STATS: 'true', XCODE_XCCONFIG_FILE: xcconfig},
     detached: true, stdio: ['ignore', 'pipe', 'pipe']});
   let builtAt;
@@ -74,7 +76,8 @@ try {
   report.dirty ||= Boolean(git('status', '--porcelain')) || git('rev-parse', 'HEAD') !== report.head_sha;
   report.build_ms = builtAt ? builtAt - started : null;
   report.journey_ms = fixture.openedAt ? Date.now() - fixture.openedAt : null;
-  report.status = 'failed';
+  report.driver_exit_code = code;
+  report.status = fixture.openedAt ? 'failed' : 'pending';
   if (code !== 0 || fixture.state().stage !== 'verified') throw new Error('Native pilot did not complete. See flutter.log.');
   report.status = 'passed';
 } catch (error) {

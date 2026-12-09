@@ -34,8 +34,7 @@ to the original temporary workdir. The root `destination.json` records tag attem
 writes, attachment bytes (hex) and unexpected HTTP operations. `report.json` identifies the
 scenario, local HEAD, dirty state, timings, status and artifact paths.
 
-A passing run on a clean checkout also writes `native.json` with artifact hashes for
-`yarn verify:ticket --evidence-dir <run-directory>`.
+The single-case run records its artifact hashes in `native.json` on a clean checkout. Ticket acceptance uses the two-case package below.
 
 Run `yarn e2e:local --keep-failure` for the negative control. The second attempt also
 receives 503. The command must exit nonzero. Run the normal command twice and compare the
@@ -45,7 +44,7 @@ and `--matrix` exit nonzero. Real-forge smoke is a separate operation.
 
 ## CI and review
 
-The [policy](../../.github/desktop-e2e.json) declares the Tier 1 scenario, affected paths,
+The [policy](../../.github/desktop-e2e.json) declares the runner, affected paths,
 command and expected evidence. Quality Checks runs it on macOS at the PR head, cancels
 superseded runs and retains artifacts for 14 days. The pilot is informational. Build time
 covers the Flutter command through its built-app message. Journey time starts at the native
@@ -55,3 +54,8 @@ The review checklist shows passed, failed, pending or waived by the path policy.
 It reads the artifact for the selected run attempt and verifies the scenario, clean head,
 run ID, attempt and presence of required files. A green job alone cannot certify the pilot.
 Wizard start, human review, platform acceptance and external service compatibility have their own evidence.
+
+For full ticket acceptance, run `yarn e2e:acceptance` on a clean checkout. It executes the
+two contracted scenarios and prints the path to the HTML/ZIP package. Pass the ZIP's parent
+as the ticket validator's evidence directory. The single-journey command remains available
+for debugging. See the [project playbook](testing-playbook.md#journey-catalog-and-ticket-acceptance).

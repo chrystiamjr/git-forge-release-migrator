@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { githubRequest } from './github-api.mjs';
-import { pilotStatus } from './e2e/policy.mjs';
+import { acceptanceStatus } from './e2e/contract.mjs';
 
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const IDENTITY_MISMATCH_REASON = 'Validation evidence does not match the current PR head and target branch. Update the PR branch and run Quality Checks again.';
@@ -118,10 +118,11 @@ export async function collectReviewEvidence(repository, number, head, request = 
   if (pilot) {
     evidence.desktop_pilot = {status: 'pending', url: pilot.html_url};
     try {
-      const archive = await readReportArchive(repository, run.id, request, 'desktop-pilot-' + run.run_attempt, 'report.json');
+      const archive = await readReportArchive(repository, run.id, request, 'desktop-pilot-' + run.run_attempt, 'acceptance.json');
       if (archive) {
-        const status = pilotStatus(archive.report, head, run, archive.paths);
+        const status = acceptanceStatus(archive.report, head, run, archive.paths);
         evidence.desktop_pilot.status = status === 'passed' && pilot.conclusion !== 'success' ? 'pending' : status;
+        if (evidence.desktop_pilot.status === 'passed') evidence.desktop_pilot.score = '2/2';
         evidence.desktop_pilot.url = run.html_url + '/artifacts/' + archive.id;
       }
     } catch { /* Missing or unreadable evidence stays pending. */ }

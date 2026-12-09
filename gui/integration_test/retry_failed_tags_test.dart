@@ -15,6 +15,7 @@ import 'package:integration_test/integration_test.dart';
 
 import 'loopback_controller.dart';
 
+const bool expectPersistent = bool.fromEnvironment('GFRM_EXPECT_PERSISTENT');
 const int port = int.fromEnvironment('GFRM_E2E_PORT');
 
 Future<void> publish(String stage, Map<String, dynamic> data) async {
@@ -106,7 +107,7 @@ void main() {
     // GFRM-26 ships a disabled Start button. Use exactly the reviewed request.
     final GfrmButton start = tester.widget(find.widgetWithText(GfrmButton, 'START MIGRATION'));
     expect(start.onPressed, isNull);
-    final session = await controller.startRun(wizard.toRunStartRequest());
+    final session = await controller.startRun(wizard.toRunStartRequest(workdir: 'migration-results'));
     final first = await session.completion.timeout(const Duration(seconds: 45));
     expect(first.snapshot.completionStatus, 'partial_failure', reason: first.snapshot.latestFailure?.message);
     await click(find.text('Results'));
@@ -118,16 +119,25 @@ void main() {
     await capture('partial', frame, first.snapshot);
 
     final completed = controller.snapshots.firstWhere(
-      (snapshot) => snapshot.sessionId != first.snapshot.sessionId && snapshot.completionStatus.isNotEmpty,
+      (snapshot) => snapshot.sessionId != first.snapshot.sessionId &&
+          snapshot.completionStatus.isNotEmpty &&
+          snapshot.preflight.checks.isNotEmpty,
     );
     await click(retry);
     final DesktopRunSnapshot resumed = await completed.timeout(const Duration(seconds: 45));
     await tester.pumpAndSettle();
-    expect(find.text('Outcome: success'), findsOneWidget);
-    expect(find.text('Failed tags: 0'), findsOneWidget);
-    expect(retry, findsNothing);
+    final String expected = expectPersistent ? 'partial_failure' : 'success';
+    expect(find.text('Outcome: ${resumed.completionStatus}'), findsOneWidget);
+    expect(find.text('Failed tags: ${resumed.failedTags}'), findsOneWidget);
     await tester.ensureVisible(find.text('Results').last);
     await tester.pumpAndSettle();
     await capture('resumed', frame, resumed);
+    expect(resumed.completionStatus, expected);
+    expect(resumed.failedTags, expectPersistent ? 1 : 0);
+    expect(resumed.canResume, expectPersistent);
+    expect(retry, expectPersistent ? findsOneWidget : findsNothing);
+    if (expectPersistent) {
+      expect(find.text('tag: v2.0.0'), findsOneWidget);
+    }
   });
 }

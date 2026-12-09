@@ -16,7 +16,7 @@ const releases = Object.keys(commits).map(tag => ({
   assets: tag === second ? [{name: attachment, url: 'https://api.github.com/repos/acme/source/releases/assets/7'}] : [],
 }));
 
-export async function localForges(directory, { keepFailure = false } = {}) {
+export async function localForges(directory, { keepFailure = false, expectPersistent = false } = {}) {
   const tags = {}, published = {}, writes = [], errors = [];
   let uploaded, stage = 'starting', openedAt;
   const state = () => ({ stage, tags, releases: published, upload_hex: uploaded?.toString('hex'), writes, errors });
@@ -40,14 +40,18 @@ export async function localForges(directory, { keepFailure = false } = {}) {
     const log = body.log.trim().split('\n').map(line => JSON.parse(line));
     assert.equal(summary.schema_version, 2);
     assert.equal(summary.command, partial ? 'migrate' : 'resume');
-    assert.equal(body.outcome, partial ? 'partial_failure' : 'success');
-    assert.deepEqual(summary.failed_tags, partial ? [second] : []);
-    assert.equal(body.failed, partial ? second + '\n' : '');
-    assert.equal(summary.counts.tags_failed, partial ? 1 : 0);
-    assert.equal(summary.counts.tags_created, 1);
-    assert.equal(summary.counts.releases_created, 1);
-    assert(log.some(row => row.status === 'tag_created' && row.tag === (partial ? first : second)));
-    assert(log.some(row => row.status === 'created' && row.tag === (partial ? first : second)));
+    const failed = partial || expectPersistent;
+    assert.equal(body.outcome, failed ? 'partial_failure' : 'success');
+    assert.deepEqual(summary.failed_tags, failed ? [second] : []);
+    assert.equal(body.failed, failed ? second + '\n' : '');
+    assert.equal(summary.counts.tags_failed, failed ? 1 : 0);
+    assert.equal(summary.counts.tags_created, partial || !failed ? 1 : 0);
+    assert.equal(summary.counts.releases_created, partial || !failed ? 1 : 0);
+    if (partial || !failed) {
+      const tag = partial ? first : second;
+      assert(log.some(row => row.status === 'tag_created' && row.tag === tag));
+      assert(log.some(row => row.status === 'created' && row.tag === tag));
+    }
     if (partial) {
       assert.match(summary.retry_command, /^gfrm resume /);
       assert(log.some(row => row.status === 'tag_failed' && row.tag === second));
@@ -55,6 +59,19 @@ export async function localForges(directory, { keepFailure = false } = {}) {
       assert.deepEqual(Object.keys(published), [first]);
       assert(writes.some(row => row.tag === second && row.status === 503));
       stage = 'retry';
+    } else if (expectPersistent) {
+      assert.match(summary.retry_command, /^gfrm resume /);
+      assert(log.every(row => row.tag === second));
+      assert(log.some(row => row.status === 'tag_failed'));
+      assert.deepEqual(tags, {[first]: commits[first]});
+      assert.deepEqual(Object.keys(published), [first]);
+      assert.equal(published[first].description, releases[0].body);
+      assert.equal(uploaded, undefined);
+      assert.deepEqual(writes.filter(row => row.stage === 'retry'), [
+        {stage: 'retry', operation: 'tag', tag: second, ref: commits[second], status: 503},
+      ]);
+      assert.deepEqual(errors, []);
+      stage = 'verified';
     } else {
       assert.equal(summary.retry_command, '');
       assert(log.every(row => row.tag === second));

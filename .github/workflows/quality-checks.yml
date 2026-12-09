@@ -80,13 +80,13 @@ jobs:
           yarn install --immutable
       - name: Run native retry pilot
         if: steps.scope.outputs.applicable == 'true'
-        run: yarn e2e:local --out "$RUNNER_TEMP"
+        run: yarn e2e:acceptance --out "$RUNNER_TEMP/desktop-acceptance"
       - uses: actions/upload-artifact@v4
         if: always() && steps.scope.outputs.applicable == 'true'
         with:
           name: desktop-pilot-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/gfrm-e2e-*/
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/desktop-acceptance/GFRM-26-*/evidence/
+          if-no-files-found: error
           retention-days: 14
 
   ticket-validation:

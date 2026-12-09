@@ -112,7 +112,8 @@ export function renderChecklist({ head, files, pilotFiles = files, requirements,
   body.push('', 'Native/live acceptance and human approval remain separate from CI.');
   const pilot = current.desktop_pilot;
   const pilotResult = pilotApplies(pilotFiles) ? pilot?.status || 'pending' : 'waived by path policy';
-  body.push('', 'Informational desktop retry pilot (controller start, GUI retry): ' + pilotResult +
+  body.push('', 'Informational desktop retry acceptance (controller start, GUI retry): ' + pilotResult +
+    (pilotResult === 'passed' && pilot?.score ? ' · ' + pilot.score + ' scenarios' : '') +
     (pilot?.url ? ' ([evidence](' + pilot.url + '))' : '') + '.');
   // Full test inventories can exceed GitHub's comment limit. Persist only evidence for listed scenarios.
   const relevantTests = (current.tests || []).filter((test) => requirements.some((item) =>

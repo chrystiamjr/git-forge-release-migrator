@@ -6,6 +6,7 @@
     "website"
   ],
   "scripts": {
+    "e2e:acceptance": "node scripts/e2e/acceptance.mjs",
     "e2e:local": "node scripts/e2e/run.mjs",
     "cm": "git cz",
     "fvm:global": "node scripts/fvm-global.js",

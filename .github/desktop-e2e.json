@@ -2,20 +2,39 @@
   "schema_version": 1,
   "scenario": "retry-failed-tags",
   "ticket": "GFRM-26",
-  "tier": 1,
   "mode": "informational",
-  "command": "yarn e2e:local",
+  "command": "yarn e2e:acceptance",
   "from": "github",
   "to": "gitlab",
   "platform": "macos",
   "paths": [
-    "gui/", "dart_cli/", "scripts/e2e/", "scripts/run-dart.js", "scripts/review-evidence.mjs",
-    "scripts/review-checklist.mjs", ".github/desktop-e2e.json", ".github/actions/flutter-setup/",
-    ".github/workflows/quality-checks.yml", ".fvmrc", ".nvmrc", "package.json", "yarn.lock"
+    "gui/",
+    "dart_cli/",
+    "scripts/e2e/",
+    "scripts/run-dart.js",
+    "scripts/review-evidence.mjs",
+    "scripts/review-checklist.mjs",
+    ".github/desktop-e2e.json",
+    ".github/actions/flutter-setup/",
+    ".github/workflows/quality-checks.yml",
+    ".fvmrc",
+    ".nvmrc",
+    "package.json",
+    "yarn.lock",
+    "docs/engineering/acceptance/",
+    "docs/engineering/testing-playbook.md"
   ],
   "artifacts": [
-    "destination.json", "partial/window.png", "partial/destination.json", "partial/summary.json",
-    "partial/failed-tags.txt", "partial/migration-log.jsonl", "resumed/window.png", "resumed/destination.json",
-    "resumed/summary.json", "resumed/failed-tags.txt", "resumed/migration-log.jsonl"
+    "destination.json",
+    "partial/window.png",
+    "partial/destination.json",
+    "partial/summary.json",
+    "partial/failed-tags.txt",
+    "partial/migration-log.jsonl",
+    "resumed/window.png",
+    "resumed/destination.json",
+    "resumed/summary.json",
+    "resumed/failed-tags.txt",
+    "resumed/migration-log.jsonl"
   ]
 }

@@ -101,3 +101,27 @@ that evidence; refresh the PR and obtain a new Quality Checks run. A retry of an
 old revision data. Missing/stale evidence remains unchecked with an explanation, even if the job badges are green.
 
 Golden baselines must come from the pinned canonical macOS 14 CI runner, not an arbitrary local OS. Different macOS font rasterizers can produce genuine pixel differences even with the same Flutter version and bundled font bytes. Keep exact comparison; inspect CI `testImage`, `masterImage` and diff diagnostics, propose reviewed baseline changes, then require a clean canonical comparison run. Local noncanonical visual comparisons may remain pending; do not claim a full local aggregate pass when they differ. Core/widget checks and canonical CI evidence remain separate. Never regenerate baselines automatically during normal CI.
+
+## Journey catalog and ticket acceptance
+
+Classify journeys in the [project catalog](acceptance/journeys.json) before writing a ticket contract.
+A contract references the journey ID. The validator resolves its tier at the tested revision and rejects
+missing classifications and ticket-level overrides. Tier 1 includes recovery that protects destination
+integrity. Run affected Tier 1 journeys on PRs. Tier 2 covers adjacent workflows and gets an affected
+scenario on the PR plus the full suite before release. Only cataloged and implemented journeys count
+as executed. The current [path policy](../../.github/desktop-e2e.json) selects the informational desktop job.
+
+The [GFRM-26 contract](acceptance/GFRM-26.json) declares the criterion, conditions, action, expected
+outcome and required files for each case. Follow the [macOS setup](desktop-retry-pilot.md), then run
+`yarn e2e:acceptance` on a clean checkout. Each scenario gets a new destination, port and workspace.
+When both pass, use the printed ZIP's parent as `--evidence-dir` for ticket verification.
+Run `yarn e2e:local --keep-failure` separately to confirm an unexpected persistent rejection fails
+the success expectation. In the persistent-failure scenario itself, an observed rejection, preserved
+destination and matching final GUI are the expected result.
+
+The package contains an offline HTML index, both phases of each scenario, the catalog, contract and
+divergences. The denominator counts applicable planned scenarios once. Missing proof stays pending.
+A verified mismatch fails the scenario. Code coverage is reported by ticket validation separately.
+The PR evidence comment links the run-attempt artifact, tested head, score and open limits. After
+extracting the Actions artifact, open `index.html` inside the evidence directory. The job is
+informational during adoption. Human approval and manual merge retain their existing gates.
