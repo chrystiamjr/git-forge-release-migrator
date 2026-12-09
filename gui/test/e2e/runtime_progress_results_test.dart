@@ -209,23 +209,23 @@ void main() {
   }
 
   testWidgets('retry rejects idle, active, missing files and stale context', (WidgetTester tester) async {
-    expect(controller.retryFailedTags, throwsStateError);
+    await expectLater(controller.retryFailedTags(), throwsStateError);
     target.failSecondRelease = true;
     session = await tester.runAsync(() => controller.startRun(_request(directory)));
     await _reach(tester, target.preflight);
-    expect(controller.retryFailedTags, throwsStateError);
+    await expectLater(controller.retryFailedTags(), throwsStateError);
     final DesktopRunCompletion completion = (await tester.runAsync(() async {
       target.releaseAll();
       return session!.completion.timeout(_operationTimeout);
     }))!;
     expect(completion.snapshot.canResume, isTrue);
     File(completion.snapshot.artifacts.failedTagsPath).deleteSync();
-    expect(controller.retryFailedTags, throwsStateError);
+    await expectLater(controller.retryFailedTags(), throwsStateError);
     expect(controller.currentSnapshot.canResume, isFalse);
     // A fresh unrelated run must not reuse the prior retry context.
     session = await tester.runAsync(() => controller.startRun(_request(directory, targetToken: '')));
     await tester.runAsync(() => session!.completion.timeout(_operationTimeout));
-    expect(controller.retryFailedTags, throwsStateError);
+    await expectLater(controller.retryFailedTags(), throwsStateError);
     expect(controller.currentSnapshot.canResume, isFalse);
   });
 
@@ -239,7 +239,7 @@ void main() {
     final File checkpoint = File(runOptions.first.effectiveCheckpointFile());
     final String checkpointContents = checkpoint.readAsStringSync();
     checkpoint.deleteSync();
-    expect(controller.retryFailedTags, throwsStateError);
+    await expectLater(controller.retryFailedTags(), throwsStateError);
     expect(controller.currentSnapshot.canResume, isFalse);
     checkpoint.writeAsStringSync(checkpointContents);
     // Resume explicitly to establish a new eligible context after the rejected action.
@@ -270,7 +270,7 @@ void main() {
     ]);
     expect(target.operations.where((String op) => op.startsWith('create-tag:')), isEmpty);
     expect(second.snapshot.canResume, isFalse);
-    expect(controller.retryFailedTags, throwsStateError);
+    await expectLater(controller.retryFailedTags(), throwsStateError);
   });
 
   testWidgets('real preflight stop reaches both screens without migration or written artifacts', (

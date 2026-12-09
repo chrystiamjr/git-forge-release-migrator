@@ -3,7 +3,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { githubRequest } from './github-api.mjs';
-import { acceptanceStatus } from './e2e/contract.mjs';
+import { acceptanceStatus, readContract } from './e2e/contract.mjs';
 
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const IDENTITY_MISMATCH_REASON = 'Validation evidence does not match the current PR head and target branch. Update the PR branch and run Quality Checks again.';
@@ -64,7 +64,7 @@ export function evidenceFromRun(run, jobs, report, head, base, rejectionReason) 
   return evidence;
 }
 
-export async function collectReviewEvidence(repository, number, head, request = githubRequest, readArtifact = readValidationArtifact) {
+export async function collectReviewEvidence(repository, number, head, request = githubRequest, readArtifact = readValidationArtifact, readArchive = readReportArchive) {
   const pull = await request(`/repos/${repository}/pulls/${number}`);
   const pending = { head, checks: {}, tests: [] };
   if (pull.state !== 'open' || pull.head.sha !== head) return pending;
@@ -118,11 +118,14 @@ export async function collectReviewEvidence(repository, number, head, request = 
   if (pilot) {
     evidence.desktop_pilot = {status: 'pending', url: pilot.html_url};
     try {
-      const archive = await readReportArchive(repository, run.id, request, 'desktop-pilot-' + run.run_attempt, 'acceptance.json');
+      const archive = await readArchive(repository, run.id, request, 'desktop-pilot-' + run.run_attempt, 'acceptance.json');
       if (archive) {
-        const status = acceptanceStatus(archive.report, head, run, archive.paths);
+        const definition = readContract();
+        const status = acceptanceStatus(archive.report, head, run, archive.paths, definition);
         evidence.desktop_pilot.status = status === 'passed' && pilot.conclusion !== 'success' ? 'pending' : status;
-        if (evidence.desktop_pilot.status === 'passed') evidence.desktop_pilot.score = '2/2';
+        if (evidence.desktop_pilot.status === 'passed') {
+          evidence.desktop_pilot.score = archive.report.cases.length + '/' + definition.contract.scenarios.length;
+        }
         evidence.desktop_pilot.url = run.html_url + '/artifacts/' + archive.id;
       }
     } catch { /* Missing or unreadable evidence stays pending. */ }

@@ -2,7 +2,7 @@
 import { parseTestEvidence } from './test-result-evidence.mjs';
 import { validateCiReportRevision } from './ci-validation-revision.mjs';
 import { realpathSync } from 'node:fs';
-import { acceptanceStatus, contract as retryContract } from './e2e/contract.mjs';
+import { acceptanceStatus, retryTicketId } from './e2e/contract.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -144,7 +144,7 @@ export async function main(args = process.argv.slice(2)) {
         } catch { result.status = 'pending'; result.reason = 'Evidence artifact missing or hash mismatch'; }
       }
     }
-    if (kind === 'native' && options.ticket === retryContract.ticket && result.status === 'passed') {
+    if (kind === 'native' && options.ticket === retryTicketId && result.status === 'passed') {
       const bundle = resolve(options['evidence-dir'] || '', 'evidence');
       try {
         const data = JSON.parse(await readFile(join(bundle, 'acceptance.json'), 'utf8'));

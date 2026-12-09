@@ -111,7 +111,10 @@ export function renderChecklist({ head, files, pilotFiles = files, requirements,
   if (rows.every((row) => row.status === 'passed') && reviewed) body.push('', 'All listed requirements have passing evidence for this revision.');
   body.push('', 'Native/live acceptance and human approval remain separate from CI.');
   const pilot = current.desktop_pilot;
-  const pilotResult = pilotApplies(pilotFiles) ? pilot?.status || 'pending' : 'waived by path policy';
+  let pilotResult = 'pending (path policy unavailable)';
+  try {
+    pilotResult = pilotApplies(pilotFiles) ? pilot?.status || 'pending' : 'waived by path policy';
+  } catch { /* A missing pilot policy must not discard other checklist evidence. */ }
   body.push('', 'Informational desktop retry acceptance (controller start, GUI retry): ' + pilotResult +
     (pilotResult === 'passed' && pilot?.score ? ' · ' + pilot.score + ' scenarios' : '') +
     (pilot?.url ? ' ([evidence](' + pilot.url + '))' : '') + '.');

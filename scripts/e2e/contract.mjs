@@ -1,11 +1,16 @@
 import { readFileSync } from 'node:fs';
-import { policy } from './policy.mjs';
+import { readPolicy } from './policy.mjs';
 
 const read = name => JSON.parse(readFileSync(new URL('../../docs/engineering/acceptance/' + name, import.meta.url)));
-export const catalog = read('journeys.json');
-export const contract = read('GFRM-26.json');
+export const retryTicketId = 'GFRM-26';
+export function readContract() {
+  const catalog = read('journeys.json');
+  const contract = read(retryTicketId + '.json');
+  return { catalog, contract, tier: validateContract(contract, catalog) };
+}
 
 export function validateContract(ticket, journeys) {
+  const policy = readPolicy();
   const tier = journeys[ticket.journey]?.tier;
   if (!Number.isInteger(tier) || tier < 1 || Object.hasOwn(ticket, 'tier')) throw Error('Resolve the tier in the journey catalog.');
   const ids = ticket.scenarios.map(s => s.id);
@@ -22,9 +27,8 @@ export function validateContract(ticket, journeys) {
       ticket.destination !== policy.to) throw Error('Contract does not match the native driver.');
   return tier;
 }
-export const tier = validateContract(contract, catalog);
 
-export function acceptanceStatus(report, head, run, paths) {
+export function acceptanceStatus(report, head, run, paths, {contract, tier} = readContract()) {
   if (report?.schema_version !== 1 || report.ticket !== contract.ticket || report.journey !== contract.journey ||
       report.tier !== tier || report.head_sha !== head || report.dirty !== false ||
       String(report.ci_run_id) !== String(run.id) || String(report.ci_run_attempt) !== String(run.run_attempt) ||

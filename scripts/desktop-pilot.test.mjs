@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { pilotApplies } from './e2e/policy.mjs';
 
-import { acceptanceStatus, contract, tier, catalog, validateContract } from './e2e/contract.mjs';
+import { acceptanceStatus, readContract, validateContract } from './e2e/contract.mjs';
 
 test('pilot selection includes runtime and tooling, waives unrelated changes', () => {
   assert(pilotApplies(['gui/lib/main.dart']));
@@ -12,6 +12,7 @@ test('pilot selection includes runtime and tooling, waives unrelated changes', (
 });
 
 test('bot accepts only current clean evidence with all required archive entries', () => {
+  const {contract, tier, catalog} = readContract();
   const run = {id: 25, run_attempt: 2};
   const head = 'a'.repeat(40);
   const cases = contract.scenarios.map(s => ({id: s.id, status: 'passed', observed: s.expected_outcome}));

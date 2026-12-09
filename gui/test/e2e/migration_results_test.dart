@@ -60,6 +60,9 @@ void main() {
     expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsOneWidget);
     expect(find.textContaining('sensitive runtime detail'), findsNothing);
     expect(tester.widget<GfrmButton>(retry).onPressed, isNotNull);
+    controller.emit(controller.currentSnapshot.copyWith(sessionId: 'next-run'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -73,6 +76,7 @@ void main() {
     final Completer<DesktopRunCompletion> completion = Completer<DesktopRunCompletion>();
     await tester.ensureVisible(retry);
     await tester.tap(retry);
+    controller.emit(controller.currentSnapshot.copyWith(sessionId: 'retry'));
     controller.retry.complete(
       DesktopRunSession(sessionId: 'retry', initialSnapshot: controller.currentSnapshot, completion: completion.future),
     );
@@ -82,6 +86,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsOneWidget);
     expect(tester.widget<GfrmButton>(retry).onPressed, isNotNull);
+    controller.emit(controller.currentSnapshot.copyWith(sessionId: 'next-run'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

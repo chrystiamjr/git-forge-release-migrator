@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { catalog, contract, tier } from './contract.mjs';
+import { readContract } from './contract.mjs';
 
+const { catalog, contract, tier } = readContract();
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const {values} = parseArgs({options: {out: {type: 'string'}}});
 const parent = resolve(values.out || tmpdir());

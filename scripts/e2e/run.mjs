@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { policy } from './policy.mjs';
+import { readPolicy } from './policy.mjs';
 import { localForges } from './local-forges.mjs';
 
+const policy = readPolicy();
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const {values} = parseArgs({options: {
   from: {type: 'string', default: 'github'}, to: {type: 'string', default: 'gitlab'},

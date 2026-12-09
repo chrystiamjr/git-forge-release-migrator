@@ -9,7 +9,7 @@ import 'package:gfrm_gui/src/theme/gfrm_app_theme.dart';
 
 class MigrationResultsPageState extends ConsumerState<MigrationResultsPage> {
   bool _isRetrying = false;
-  String? _retryError;
+  String? _retryErrorSessionId;
 
   Future<void> _retryFailedTags() async {
     if (_isRetrying) {
@@ -17,14 +17,17 @@ class MigrationResultsPageState extends ConsumerState<MigrationResultsPage> {
     }
     setState(() {
       _isRetrying = true;
-      _retryError = null;
+      _retryErrorSessionId = null;
     });
+    final controller = ref.read(desktopRunControllerProvider);
+    String sessionId = controller.currentSnapshot.sessionId;
     try {
-      final DesktopRunSession session = await ref.read(desktopRunControllerProvider).retryFailedTags();
+      final DesktopRunSession session = await controller.retryFailedTags();
+      sessionId = session.sessionId;
       await session.completion;
     } catch (_) {
       if (mounted) {
-        setState(() => _retryError = 'Retry could not start or finish. Check the current results and retry files.');
+        setState(() => _retryErrorSessionId = sessionId);
       }
     } finally {
       if (mounted) {
@@ -46,7 +49,11 @@ class MigrationResultsPageState extends ConsumerState<MigrationResultsPage> {
         SizedBox(height: GfrmAppTheme.unit.s6),
         if (updates.hasError)
           const Text('Result updates are unavailable.', key: ValueKey<String>('run-results-stream-error')),
-        if (_retryError != null) Text(_retryError!, key: const ValueKey<String>('run-results-retry-error')),
+        if (_retryErrorSessionId == snapshot.sessionId)
+          const Text(
+            'Retry could not start or finish. Check the current results and retry files.',
+            key: ValueKey<String>('run-results-retry-error'),
+          ),
         MigrationResultsSummary(snapshot: snapshot, onRetryFailedTags: _retryFailedTags, isRetrying: _isRetrying),
       ],
     );

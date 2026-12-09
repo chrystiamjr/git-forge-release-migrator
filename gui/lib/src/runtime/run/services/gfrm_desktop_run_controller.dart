@@ -105,7 +105,7 @@ final class GfrmDesktopRunController implements DesktopRunController {
   }
 
   @override
-  Future<DesktopRunSession> retryFailedTags() {
+  Future<DesktopRunSession> retryFailedTags() async {
     final DesktopRunResumeRequest? request = _retryRequest;
     if (_runInFlight || !_currentSnapshot.isTerminal || !_currentSnapshot.canResume || request == null) {
       throw StateError('No failed tags are available to retry.');

@@ -2,8 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export const policy = JSON.parse(readFileSync(new URL('../../.github/desktop-e2e.json', import.meta.url)));
+export function readPolicy() {
+  return JSON.parse(readFileSync(new URL('../../.github/desktop-e2e.json', import.meta.url)));
+}
 export function pilotApplies(files) {
+  const policy = readPolicy();
   return files.some(file => policy.paths.some(path => path.endsWith('/') ? file.startsWith(path) : file === path));
 }
 
