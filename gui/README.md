@@ -61,3 +61,11 @@ Test structure:
 - `test/e2e/` — simulated widget workflows (shell navigation, wizard steps, preflight review)
 
 Ticket validation: see [testing playbook](../docs/engineering/testing-playbook.md). Widget tests do not replace native desktop or live-forge tests.
+
+### Native desktop retry pilot
+
+On a configured macOS development machine run `yarn e2e:local` from the repository root.
+The driver fills the wizard and clicks **Retry Failed Tags** in the running app. This revision
+starts the first run through the controller after reviewing preflight. The fixture checks both
+runs against the GitLab destination and saves screenshots, HTTP writes and runtime artifacts.
+See the [local pilot guide](../docs/engineering/desktop-retry-pilot.md) for setup and evidence.

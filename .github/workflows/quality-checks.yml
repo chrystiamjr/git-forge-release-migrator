@@ -56,6 +56,39 @@ jobs:
             gui/test/visual/failures/
           retention-days: 14
 
+  desktop-pilot:
+    runs-on: macos-14
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select affected scenario
+        id: scope
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/e2e/policy.mjs >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/flutter-setup
+        if: steps.scope.outputs.applicable == 'true'
+      - name: Prepare Yarn
+        if: steps.scope.outputs.applicable == 'true'
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Run native retry pilot
+        if: steps.scope.outputs.applicable == 'true'
+        run: yarn e2e:local --out "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.scope.outputs.applicable == 'true'
+        with:
+          name: desktop-pilot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/gfrm-e2e-*/
+          if-no-files-found: warn
+          retention-days: 14
+
   ticket-validation:
     needs: [test, gui-visual]
     if: always()
