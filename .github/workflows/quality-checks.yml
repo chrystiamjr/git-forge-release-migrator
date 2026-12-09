@@ -78,9 +78,27 @@ jobs:
         run: |
           corepack enable
           yarn install --immutable
+      - name: Use the CocoaPods version that generated the lockfile
+        if: steps.scope.outputs.applicable == 'true'
+        shell: bash
+        run: |
+          version="$(awk '/^COCOAPODS:/ {print $2}' gui/macos/Podfile.lock)"
+          if [[ "$(pod --version)" != "$version" ]]; then
+            export GEM_HOME="$RUNNER_TEMP/pilot-gems"
+            export GEM_PATH="$GEM_HOME"
+            gem install cocoapods --version "$version" --no-document --bindir "$GEM_HOME/bin"
+            echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
+            echo "GEM_PATH=$GEM_PATH" >> "$GITHUB_ENV"
+            echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
+            [[ "$("$GEM_HOME/bin/pod" --version)" == "$version" ]]
+          fi
       - name: Run native retry pilot
         if: steps.scope.outputs.applicable == 'true'
-        run: yarn e2e:acceptance --out "$RUNNER_TEMP/desktop-acceptance"
+        shell: bash
+        run: |
+          trap 'git status --short; git diff --stat' EXIT
+          git status --short
+          yarn e2e:acceptance --out "$RUNNER_TEMP/desktop-acceptance"
       - uses: actions/upload-artifact@v4
         if: always() && steps.scope.outputs.applicable == 'true'
         with:
