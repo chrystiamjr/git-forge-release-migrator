@@ -57,7 +57,7 @@ jobs:
           retention-days: 14
 
   desktop-pilot:
-    runs-on: macos-14
+    runs-on: macos-15
     continue-on-error: true
     timeout-minutes: 20
     steps:
