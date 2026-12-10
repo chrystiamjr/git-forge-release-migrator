@@ -37,13 +37,16 @@ export async function handleEvent(api, config, event) {
       observedPull.state !== 'open' || (event.workflow_run && observedPull.head.sha !== event.workflow_run.head_sha)) {
     return {status: 'not_applicable'};
   }
+  console.log('Checking human review receipt for PR %d at %s', number, observedPull.head.sha);
   await captureReviewBinding(api, config, observedPull, event);
   const pull = await api.gh(`/repos/${config.repository}/pulls/${number}`);
   if (pull.state !== 'open' || pull.base?.ref !== 'main' || pull.head.sha !== observedPull.head.sha) {
     return {status: 'not_applicable'};
   }
+  console.log('Reading live comments and review bindings for PR %d at %s', number, pull.head.sha);
   const comments = await githubList(api, `/repos/${config.repository}/issues/${number}/comments`);
   const decision = await readHumanDecision(api, config, pull, comments);
+  console.log('Publishing human-review for PR %d at %s (%s)', number, pull.head.sha, decision ? 'reviewed' : 'pending');
   await publishCheck(api, config, pull, 'human-review', !!decision,
     decision ? `Human decision: ${decision.url}\nReviewed head: ${decision.head_sha}`
       : `Maintainer must review current head ${pull.head.sha} and personally post /reviewed (automatic SHA capture) or /reviewed ${pull.head.sha}. Delayed or changed PRs need a new comment or explicit SHA. Bot approval is auxiliary; merge remains manual.`);
@@ -58,5 +61,10 @@ export async function main() {
 }
 
 if (process.argv[1] && process.argv[1] !== '-' && fileURLToPath(import.meta.url) === realpathSync(process.argv[1])) {
-  main().catch(() => { console.error('Could not verify the GitHub human-review decision.'); process.exitCode = 1; });
+  main().catch(error => {
+    const detail = /^(API request failed \(\d{3}\)|Automatic human review binding not verified|Duplicate owned delivery checks; reconcile)$/.test(error.message)
+      ? error.message : 'See the last verification stage above';
+    console.error('Could not verify the GitHub human-review decision. ' + detail);
+    process.exitCode = 1;
+  });
 }

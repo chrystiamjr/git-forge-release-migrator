@@ -43,8 +43,18 @@ void main() {
     expect(controller.retryCalls, 1);
     container.read(appRouterProvider).go('/dashboard');
     await tester.pumpAndSettle();
+    container.read(appRouterProvider).go('/results');
+    await tester.pumpAndSettle();
+    expect(tester.widget<GfrmButton>(retry).onPressed, isNull);
+    expect(controller.retryCalls, 1);
+    container.read(appRouterProvider).go('/dashboard');
+    await tester.pumpAndSettle();
     controller.retry.completeError(StateError('sensitive runtime detail'));
     await tester.pumpAndSettle();
+    container.read(appRouterProvider).go('/results');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsOneWidget);
+    expect(tester.widget<GfrmButton>(retry).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
   });
 
@@ -89,6 +99,42 @@ void main() {
     controller.emit(controller.currentSnapshot.copyWith(sessionId: 'next-run'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('late retry failure cannot overwrite a newer pending action', (tester) async {
+    final controller = _ResultsController()
+      ..currentSnapshot = resultsSnapshot('partial-failure').copyWith(canResume: true);
+    await _openResults(tester, controller);
+    final retry = find.byKey(const ValueKey<String>('run-results-retry-failed-tags'));
+    final oldCompletion = Completer<DesktopRunCompletion>();
+    final staleSubmit = tester.widget<GfrmButton>(retry).onPressed!;
+    await tester.ensureVisible(retry);
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    controller.emit(controller.currentSnapshot.copyWith(sessionId: 'old-retry'));
+    controller.retry.complete(
+      DesktopRunSession(
+        sessionId: 'old-retry',
+        initialSnapshot: controller.currentSnapshot,
+        completion: oldCompletion.future,
+      ),
+    );
+    await tester.pumpAndSettle();
+    controller.emit(controller.currentSnapshot.copyWith(sessionId: 'next-session'));
+    controller.retry = Completer<DesktopRunSession>();
+    await tester.pumpAndSettle();
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    staleSubmit();
+    oldCompletion.completeError(StateError('old retry failed'));
+    await tester.pumpAndSettle();
+    expect(controller.retryCalls, 2);
+    expect(tester.widget<GfrmButton>(retry).onPressed, isNull);
+    expect(find.byKey(const ValueKey<String>('run-results-retry-error')), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    controller.retry.completeError(StateError('late after disposal'));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
@@ -291,7 +337,7 @@ final class _ResultsController implements DesktopRunController {
   final StreamController<DesktopRunSnapshot> updates = StreamController<DesktopRunSnapshot>.broadcast();
   bool disposed = false;
   int retryCalls = 0;
-  final Completer<DesktopRunSession> retry = Completer<DesktopRunSession>();
+  Completer<DesktopRunSession> retry = Completer<DesktopRunSession>();
   @override
   DesktopRunSnapshot currentSnapshot = const DesktopRunSnapshot.initial();
   @override

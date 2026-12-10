@@ -131,3 +131,19 @@ test('human attestation excludes bots, unauthorized users, stale SHA and edited/
   assert.equal(activeHumanDecision([decision(), revoke], head, config.humanReviewers), null);
   assert.equal(activeHumanDecision([], head, config.humanReviewers), null);
 });
+
+test('a temporarily unlisted receipt is read back before publishing the current human decision', async () => {
+  const f = fixture();
+  const gh = f.api.gh;
+  let hideNextReceipt = true;
+  f.api.gh = (path, method, body) => {
+    if (hideNextReceipt && path.includes('filter=all') && f.runs.length) {
+      hideNextReceipt = false;
+      return Promise.resolve({check_runs: []});
+    }
+    return gh(path, method, body);
+  };
+  await handleEvent(f.api, config, f.event);
+  assert.equal(f.writes.filter(row => row.name.startsWith('human-review-record-')).length, 1);
+  assert.equal(f.runs.find(row => row.name === 'human-review').conclusion, 'success');
+});
