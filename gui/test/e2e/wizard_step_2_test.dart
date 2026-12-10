@@ -38,7 +38,7 @@ void main() {
 
       // Move to Step 2
       await tester.tap(find.text('NEXT'));
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
 
       expect(find.text('Step 2 of 3'), findsOneWidget);
       expect(find.text('Options and filters'), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
 
       // Move to Step 2
       await tester.tap(find.text('NEXT'));
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
 
       // Toggle options
       await tester.tap(find.text('Migrate releases'));
@@ -129,7 +129,7 @@ void main() {
 
       // Move to Step 2
       await tester.tap(find.text('NEXT'));
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
 
       expect(calls, hasLength(1));
       expect(find.text('Loading source releases…'), findsOneWidget);
@@ -152,12 +152,19 @@ void main() {
       expect(calls, hasLength(1));
 
       final Finder profile = find.byKey(const ValueKey<String>('new-migration-settings-profile'));
-      await tester.enterText(profile, 'slow');
+      for (final value in ['r', 're', 'rel', 'rele', 'relea', 'releas', 'release']) {
+        await tester.enterText(profile, value);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(calls, hasLength(1));
+        expect(chips(), isEmpty);
+      }
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
       expect(chips(), isEmpty);
       expect(calls, hasLength(2));
       await tester.enterText(profile, 'current');
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       expect(calls, hasLength(3));
       calls[2].completeError(StateError('private test detail'));
       await tester.pumpAndSettle();
@@ -166,7 +173,7 @@ void main() {
       final Finder retry = find.text('TRY AGAIN');
       await tester.ensureVisible(retry);
       await tester.tap(retry);
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       expect(calls, hasLength(4));
       calls.last.complete([
         {'tag_name': 'v1.8.0'},
@@ -209,7 +216,7 @@ void main() {
       wizard.validateConnections();
       await tester.pumpAndSettle();
       await tester.tap(find.text('NEXT'));
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       calls.single.complete([
         {'tag_name': 'v9.9.9'},
       ]);
@@ -219,11 +226,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls, hasLength(1));
       wizard.updateSourceToken('fixture-two');
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       expect(find.byType(Chip), findsNothing);
       expect(calls, hasLength(2));
       wizard.updateSourceUrl('https://github.com/acme/two');
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       calls.last.complete([
         {'tag_name': 'v8.8.8'},
       ]);
@@ -232,13 +239,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(Chip, 'v8.8.8'), findsOneWidget);
       wizard.selectSourceProvider(MigrationProviderOption.bitbucket);
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       expect(find.byType(Chip), findsNothing);
       expect(find.text('Could not load source releases.'), findsOneWidget);
       wizard.selectSourceProvider(MigrationProviderOption.github);
-      await tester.pumpAndSettle();
+      await _pumpLookup(tester);
       expect(calls, hasLength(4));
+      wizard.updateSourceUrl('https://github.com/acme/cancelled');
+      await tester.pump();
       await tester.pumpWidget(const SizedBox());
+      await _pumpLookup(tester);
+      expect(calls, hasLength(4));
       calls.last.complete([
         {'tag_name': 'v7.7.7'},
       ]);
@@ -246,6 +257,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+Future<void> _pumpLookup(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  await tester.pumpAndSettle();
 }
 
 void _setDesktopSurface(WidgetTester tester) {

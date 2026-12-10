@@ -152,4 +152,4 @@ intervalo filtra as tags já carregadas na máquina.
 
 A prévia indica quando está carregando ou quando nenhuma release corresponde ao filtro. Se a
 consulta falhar, clique em **Try again** para tentar novamente. Alterar o repositório, o provedor
-de origem, o token ou o perfil exige nova consulta. A prévia só lê dados e também funciona em dry run.
+de origem, o token ou o perfil exige nova consulta. Ao digitar o nome do perfil, o assistente aguarda uma breve pausa antes de consultar a origem. A prévia só lê dados e também funciona em dry run.

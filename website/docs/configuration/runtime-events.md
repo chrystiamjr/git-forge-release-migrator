@@ -148,5 +148,5 @@ token and settings profile entered in the wizard. The preview lists unique `vX.Y
 in numeric order. Both range limits are inclusive. Editing the range filters the loaded tags locally.
 
 The preview shows when it is loading or when no release matches. If loading fails, choose **Try again**.
-Changing the source repository, source provider, token or profile requires a new lookup. Previewing is
+Changing the source repository, source provider, token or profile requires a new lookup. While you type the profile name, the wizard waits for a short pause before querying the source. Previewing is
 read-only and also works with dry run selected.
