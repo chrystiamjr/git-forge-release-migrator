@@ -24,8 +24,8 @@ export function parseOptions(args) {
     }
     options[key] = args[++index];
   }
-  if (!options.baselineOnly && (!options.base || !/^(GFRM-\d+|LOCAL-[a-z0-9-]+)$/.test(options.ticket || ''))) {
-    throw new Error('Use --base <fixed revision> --ticket GFRM-N [--baseline-report <file>]');
+  if (!options.baselineOnly && (!options.base || !/^([A-Z][A-Z0-9]*-\d+|LOCAL-[a-z0-9-]+)$/.test(options.ticket || ''))) {
+    throw new Error('Use --base <fixed revision> --ticket <issue-key-or-LOCAL-plan> [--baseline-report <file>]');
   }
   return options;
 }

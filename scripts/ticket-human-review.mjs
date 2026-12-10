@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { githubList } from './ticket-pr-api.mjs';
 import { activeHumanDecision } from './ticket-pr-policy.mjs';
 
@@ -46,6 +47,13 @@ export async function captureReviewBinding(api, config, pull, event) {
     external_id: `${recordPrefix(config, pull)}${comment.id}`, status: 'completed', conclusion: 'success',
     output: { title: `Human review recorded for ${pull.head.sha}`, summary: JSON.stringify(binding) },
   });
-  const matches = (await readReviewBindings(api, config, pull)).filter((row) => row.comment_id === comment.id);
-  if (matches.length !== 1) throw new Error('Automatic human review binding not verified');
+  // A newly created check may take a moment to appear in the commit's check list.
+  // Only retry the read for this immutable head. Never post a second receipt here.
+  for (const wait of [0, 250, 1000]) {
+    if (wait) await delay(wait);
+    const matches = (await readReviewBindings(api, config, pull)).filter(row => row.comment_id === comment.id);
+    if (matches.length === 1) return;
+    if (matches.length > 1) break;
+  }
+  throw new Error('Automatic human review binding not verified');
 }

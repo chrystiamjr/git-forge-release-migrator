@@ -12,7 +12,7 @@ High-signal context for coding agents working in this repository.
 
 ## Ticket Delivery
 
-Before ticket implementation, read `docs/engineering/ticket-delivery.md` and `docs/engineering/testing-playbook.md`. Run `yarn verify:ticket` with a fixed base SHA before PR handoff. Local tests or bot approval never close a ticket: stop in Review, link the PR, and await human review plus manual merge. Canonical tracker state controls dependency readiness.
+Before ticket implementation, read `docs/engineering/ticket-delivery.md` and `docs/engineering/testing-playbook.md`. Run `yarn verify:ticket` with a fixed base SHA before PR handoff. Local tests or bot approval never close a ticket: stop in Review, link the PR, and await human review plus manual merge. Linear tracks planning and dependency readiness. CI and human review use GitHub evidence independently of tracker links or state.
 
 ## Decision Index
 

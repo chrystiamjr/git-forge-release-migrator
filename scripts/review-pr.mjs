@@ -1673,7 +1673,7 @@ export function summarizeCheckState(contexts, requiredContexts, runId) {
 }
 
 export function auxiliaryReviewContexts(contexts) {
-  // Human/link gates remain mandatory for merge, not for the bot auxiliary opinion.
+  // Ignore the retired ticket-link context while older default-branch workflows still publish it.
   return contexts.filter((name) => !['human-review', 'ticket-link'].includes(name));
 }
 
