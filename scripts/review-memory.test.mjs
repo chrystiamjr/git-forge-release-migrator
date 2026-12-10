@@ -407,3 +407,18 @@ test('visual success cannot certify an old merge base or a missing revision repo
     assert.equal(evidence.checks['gui-goldens'].status, 'pending');
   }
 });
+
+test('checklist shows desktop evidence for renamed pilot paths and waives unrelated changes', async () => {
+  const f = fixture();
+  let files = [{ filename: 'docs/moved.md', previous_filename: 'gui/lib/old.dart' }];
+  const request = (path, options) => path.split('?')[0].endsWith('/files') ? files : f.request(path, options);
+  const input = {repository: 'o/r', number: 1, head, botLogin: 'review[bot]', request};
+  const link = 'https://github.com/o/r/actions/runs/123/artifacts/77';
+  await updateChecklist({...input, evidence: {head}});
+  assert.match(f.state.issues[0].body, /GUI retry\): pending/);
+  await updateChecklist({...input, evidence: {head, desktop_pilot: {status: 'passed', score: '2\/2', url: link}}});
+  assert(f.state.issues[0].body.includes('passed · 2/2 scenarios ([evidence](' + link + '))'));
+  files = [{filename: 'docs/unrelated.md'}];
+  await updateChecklist({...input, evidence: {head}});
+  assert.match(f.state.issues[0].body, /GUI retry\): waived by path policy/);
+});

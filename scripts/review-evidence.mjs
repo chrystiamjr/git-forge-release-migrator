@@ -3,14 +3,19 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { githubRequest } from './github-api.mjs';
+import { acceptanceStatus, readContract } from './e2e/contract.mjs';
 
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
 const IDENTITY_MISMATCH_REASON = 'Validation evidence does not match the current PR head and target branch. Update the PR branch and run Quality Checks again.';
 const INVALID_REVISION_REASON = 'Validation report contains an invalid tested revision. Inspect the report producer.';
 
 export async function readValidationArtifact(repository, runId, request = githubRequest) {
+  return (await readReportArchive(repository, runId, request, 'ticket-validation-report', 'validation-report.json'))?.report ?? null;
+}
+
+async function readReportArchive(repository, runId, request, name, filename) {
   const artifacts = await request(`/repos/${repository}/actions/runs/${runId}/artifacts?per_page=100`);
-  const artifact = artifacts.artifacts.find((item) => item.name === 'ticket-validation-report' && !item.expired);
+  const artifact = artifacts.artifacts.find((item) => item.name === name && !item.expired);
   if (!artifact || artifact.size_in_bytes > MAX_ARCHIVE_BYTES) return null;
   const directory = await mkdtemp(join(tmpdir(), 'gfrm-review-evidence-'));
   try {
@@ -21,11 +26,12 @@ export async function readValidationArtifact(repository, runId, request = github
     const archive = join(directory, 'evidence.zip');
     await writeFile(archive, bytes);
     const paths = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8', maxBuffer: 1024 * 1024, timeout: 10_000 }).split('\n');
-    const reports = paths.filter((path) => path.endsWith('/validation-report.json') && !path.includes('/baseline-'));
+    const reports = paths.filter((path) => (path === filename || path.endsWith('/' + filename)) && !path.includes('/baseline-'));
     if (reports.length !== 1 || !/^[a-zA-Z0-9_./-]+$/.test(reports[0]) || reports[0].split('/').includes('..')) return null;
     // Stream a single bounded JSON entry; never extract arbitrary paths or execute artifact content.
     const raw = execFileSync('unzip', ['-p', archive, reports[0]], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 10_000 });
-    return JSON.parse(raw);
+    const prefix = reports[0].slice(0, -filename.length);
+    return {report: JSON.parse(raw), paths: paths.filter(path => path.startsWith(prefix)).map(path => path.slice(prefix.length)), id: artifact.id};
   } finally { await rm(directory, { recursive: true, force: true }); }
 }
 
@@ -58,7 +64,7 @@ export function evidenceFromRun(run, jobs, report, head, base, rejectionReason) 
   return evidence;
 }
 
-export async function collectReviewEvidence(repository, number, head, request = githubRequest, readArtifact = readValidationArtifact) {
+export async function collectReviewEvidence(repository, number, head, request = githubRequest, readArtifact = readValidationArtifact, readArchive = readReportArchive) {
   const pull = await request(`/repos/${repository}/pulls/${number}`);
   const pending = { head, checks: {}, tests: [] };
   if (pull.state !== 'open' || pull.head.sha !== head) return pending;
@@ -107,5 +113,22 @@ export async function collectReviewEvidence(repository, number, head, request = 
       rejectionReason = IDENTITY_MISMATCH_REASON;
     }
   }
-  return evidenceFromRun(run, jobs, report, head, base, rejectionReason);
+  const evidence = evidenceFromRun(run, jobs, report, head, base, rejectionReason);
+  const pilot = jobs.find(job => job.name === 'desktop-pilot');
+  if (pilot) {
+    evidence.desktop_pilot = {status: 'pending', url: pilot.html_url};
+    try {
+      const archive = await readArchive(repository, run.id, request, 'desktop-pilot-' + run.run_attempt, 'acceptance.json');
+      if (archive) {
+        const definition = readContract();
+        const status = acceptanceStatus(archive.report, head, run, archive.paths, definition);
+        evidence.desktop_pilot.status = status === 'passed' && pilot.conclusion !== 'success' ? 'pending' : status;
+        if (evidence.desktop_pilot.status === 'passed') {
+          evidence.desktop_pilot.score = archive.report.cases.length + '/' + definition.contract.scenarios.length;
+        }
+        evidence.desktop_pilot.url = run.html_url + '/artifacts/' + archive.id;
+      }
+    } catch { /* Missing or unreadable evidence stays pending. */ }
+  }
+  return evidence;
 }

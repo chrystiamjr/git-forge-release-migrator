@@ -29,7 +29,7 @@ After committing the selected changes, run:
 yarn verify:ticket --ticket GFRM-23 --base <fixed-base-sha> --baseline-report <baseline-report.json> --out /tmp/gfrm-validation
 ```
 
-Use the actual ticket ID; standalone process work may use a `LOCAL-<slug>` ID with no tracker mutation. The command refuses dirty source because its report identifies immutable tested source. Before commit, use the focused commands below; Git hooks still run. Validation failure may leave a local commit, but must prevent successful delivery/merge readiness. No push is implied by verification.
+Use a Linear issue key or the existing ticket identifier as a report label; standalone process work may use a `LOCAL-<slug>` ID with no tracker mutation. The command refuses dirty source because its report identifies immutable tested source. Before commit, use the focused commands below; Git hooks still run. Validation failure may leave a local commit, but must prevent successful delivery/merge readiness. No push is implied by verification.
 
 The runner invokes existing checks, captures redacted logs and writes versioned JSON/Markdown evidence keyed by commit. It exits nonzero for failures or required pending evidence, and does not update tickets or PRs.
 
@@ -79,13 +79,13 @@ For required native/live acceptance, supply `--evidence-dir <directory>` with `n
 
 This verifies identity and artifact presence/hashes, not the truth of a human scenario: reviewers inspect the scenario description and results. Do not upload tokens or sensitive session files. Secret patterns supplement behavioral tests, not a security audit. Retain sanitized reports, LCOV and applicable screenshots/diffs with the CI run; temporary local capture scripts are not permanent regression tests.
 
-Finish with focused code review and an acceptance-to-evidence checklist. Any missing required scenario stays pending. Deliver to Review with both links; [ticket delivery](ticket-delivery.md) owns completion semantics.
+Finish with focused code review and an acceptance-to-evidence checklist. Any missing required scenario stays pending. Deliver to Review with the PR and evidence links; [ticket delivery](ticket-delivery.md) owns completion semantics.
 
 ## Canonical visual CI and baseline approval
 
 `yarn test:flutter` and `yarn coverage:flutter` exclude the `visual` tag. `yarn test:flutter:visual` compares maintained progress-content goldens with bundled fonts at 1280x800 and 1024x768. Core widget-flow tests still verify shell navigation and stream binding. These goldens render page content, not native window chrome or a live forge migration.
 
-The canonical visual job uses `macos-14` and the pinned Flutter SDK; fixture theme is fixed to remove host platform differences. Initial PNGs in a PR are **proposed baselines** requiring human inspection. Validation never updates them automatically. Core Linux CI records visual work, and required native/live acceptance, as delegated; `passed_core` is not a final delivery result. The required `ticket-validation` job only succeeds after both core and canonical visual jobs succeed. A failed, cancelled or skipped required job does not become a successful ticket gate.
+The canonical visual job uses `macos-15` and the pinned Flutter SDK; fixture theme is fixed to remove host platform differences. Initial PNGs in a PR are **proposed baselines** requiring human inspection. Validation never updates them automatically. Core Linux CI records visual work, and required native/live acceptance, as delegated; `passed_core` is not a final delivery result. The required `ticket-validation` job only succeeds after both core and canonical visual jobs succeed. A failed, cancelled or skipped required job does not become a successful ticket gate.
 
 `prepare-validation-baseline.mjs` creates an isolated fixed-base worktree in CI, resolves dependencies and measures matching production coverage. Local source must be committed; test SDK environment sanitization applies only to subprocesses. CI reports preserve tested revision/base, sanitized logs and LCOV. Native/live artifacts remain distinct acceptance evidence: CI cannot produce them, so `--ci-core` delegates them, and local `yarn verify:ticket` keeps any missing required scenario pending.
 
@@ -100,4 +100,39 @@ not the potentially stale PR base snapshot. A target branch that advances beyond
 that evidence; refresh the PR and obtain a new Quality Checks run. A retry of an older workflow event can retain
 old revision data. Missing/stale evidence remains unchecked with an explanation, even if the job badges are green.
 
-Golden baselines must come from the pinned canonical macOS 14 CI runner, not an arbitrary local OS. Different macOS font rasterizers can produce genuine pixel differences even with the same Flutter version and bundled font bytes. Keep exact comparison; inspect CI `testImage`, `masterImage` and diff diagnostics, propose reviewed baseline changes, then require a clean canonical comparison run. Local noncanonical visual comparisons may remain pending; do not claim a full local aggregate pass when they differ. Core/widget checks and canonical CI evidence remain separate. Never regenerate baselines automatically during normal CI.
+Golden baselines must come from the pinned canonical macOS 15 CI runner, not an arbitrary local OS. Different macOS font rasterizers can produce genuine pixel differences even with the same Flutter version and bundled font bytes. Keep exact comparison; inspect CI `testImage`, `masterImage` and diff diagnostics, propose reviewed baseline changes, then require a clean canonical comparison run. Local noncanonical visual comparisons may remain pending; do not claim a full local aggregate pass when they differ. Core/widget checks and canonical CI evidence remain separate. Never regenerate baselines automatically during normal CI.
+
+## Journey catalog and ticket acceptance
+
+Classify journeys in the [project catalog](acceptance/journeys.json) before writing a ticket contract.
+A contract references the journey ID. The validator resolves its tier at the tested revision and rejects
+missing classifications and ticket-level overrides. Tier 1 includes recovery that protects destination
+integrity. Run affected Tier 1 journeys on PRs. Tier 2 covers adjacent workflows and gets an affected
+scenario on the PR plus the full suite before release. Only cataloged and implemented journeys count
+as executed. The current [path policy](../../.github/desktop-e2e.json) selects the informational desktop job.
+
+The [GFRM-26 contract](acceptance/GFRM-26.json) declares the criterion, conditions, action, expected
+outcome and required files for each case. Follow the [macOS setup](desktop-retry-pilot.md), then run
+`yarn e2e:acceptance` on a clean checkout. Each scenario gets a new destination, port and workspace.
+When both pass, use the printed ZIP's parent as `--evidence-dir` for ticket verification.
+Run `yarn e2e:local --keep-failure` separately to confirm an unexpected persistent rejection fails
+the success expectation. In the persistent-failure scenario itself, an observed rejection, preserved
+destination and matching final GUI are the expected result.
+
+The package contains an offline HTML index, both phases of each scenario, the catalog, contract and
+divergences. The denominator counts applicable planned scenarios once. Missing proof stays pending.
+A verified mismatch fails the scenario. Code coverage is reported by ticket validation separately.
+The PR evidence comment links the run-attempt artifact, tested head, score and open limits. After
+extracting the Actions artifact, open `index.html` inside the evidence directory. The job is
+informational during adoption. Human approval and manual merge retain their existing gates.
+
+
+## Reviewing a canonical runner migration
+
+On a comparison failure, download the current attempt's `gui-visual-results-<attempt>` artifact.
+Inspect Flutter's master, test and diff images, the candidates under `visual-review/candidates/`
+and `visual-review/manifest.json`. The manifest binds each candidate to the tested merge, PR head,
+base, runner and run attempt. A matching base render isolates host differences for that image.
+An absent base render requires manual investigation. Only after the maintainer approves the specific
+images, copy the approved candidates to `gui/test/goldens/`, verify their hashes, commit and rerun.
+The exact comparison remains failing until the checked-in references match.

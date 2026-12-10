@@ -48,6 +48,7 @@ test('CI core delegates native/live evidence instead of leaving it pending', () 
 test('options reject unknown flags and omitted ticket/base', () => {
   assert.throws(() => parseOptions(['--ticket', 'GFRM-23']));
   assert.throws(() => parseOptions(['--base', 'main', '--ticket', 'other']));
+  assert.equal(parseOptions(['--base', 'main', '--ticket', 'ENG-123']).ticket, 'ENG-123');
   assert.throws(() => parseOptions(['--skip-tests']));
   assert.equal(parseOptions(['--baseline-only']).baselineOnly, true);
 });

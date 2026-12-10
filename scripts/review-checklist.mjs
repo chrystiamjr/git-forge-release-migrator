@@ -1,3 +1,4 @@
+import { pilotApplies } from './e2e/policy.mjs';
 import { createHash } from 'node:crypto';
 import { classifyChanges } from './validation-scope.mjs';
 import { githubRequest, paginate } from './github-api.mjs';
@@ -89,7 +90,7 @@ export function scenarioStatus(requirement, evidence, assessmentHead) {
 
 function markdownText(value) { return String(value).replace(/[\r\n]+/g, ' ').replace(/<!--/g, '&lt;!--'); }
 
-export function renderChecklist({ head, files, requirements, assessmentHead, evidence = {}, reviewed = false, progress }) {
+export function renderChecklist({ head, files, pilotFiles = files, requirements, assessmentHead, evidence = {}, reviewed = false, progress }) {
   const current = evidence.head === head ? evidence : {};
   const checks = current.checks || {};
   const rows = requiredChecks(files).map((row) => ({ ...row, ...(checks[row.id] || { status: 'pending' }) }));
@@ -109,6 +110,14 @@ export function renderChecklist({ head, files, requirements, assessmentHead, evi
   }
   if (rows.every((row) => row.status === 'passed') && reviewed) body.push('', 'All listed requirements have passing evidence for this revision.');
   body.push('', 'Native/live acceptance and human approval remain separate from CI.');
+  const pilot = current.desktop_pilot;
+  let pilotResult = 'pending (path policy unavailable)';
+  try {
+    pilotResult = pilotApplies(pilotFiles) ? pilot?.status || 'pending' : 'waived by path policy';
+  } catch { /* A missing pilot policy must not discard other checklist evidence. */ }
+  body.push('', 'Informational desktop retry acceptance (controller start, GUI retry): ' + pilotResult +
+    (pilotResult === 'passed' && pilot?.score ? ' · ' + pilot.score + ' scenarios' : '') +
+    (pilot?.url ? ' ([evidence](' + pilot.url + '))' : '') + '.');
   // Full test inventories can exceed GitHub's comment limit. Persist only evidence for listed scenarios.
   const relevantTests = (current.tests || []).filter((test) => requirements.some((item) =>
     item.suite === test.suite && item.test_file === test.file && item.test_name === test.name));
@@ -128,7 +137,8 @@ export async function updateChecklist({ repository, number, head, botLogin, llm,
   const sameHead = old.head === head;
   const requirements = mergeRequirements(old.requirements, completed ? llm : null);
   const body = renderChecklist({
-    head, files: files.map((file) => file.filename), requirements,
+    head, files: files.map((file) => file.filename),
+    pilotFiles: files.flatMap(file => file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]), requirements,
     assessmentHead: completed ? head : sameHead ? old.assessment_head : null,
     reviewed: Boolean(completed || (sameHead && old.reviewed)),
     evidence: evidence || (sameHead ? old.evidence : {}) || {},

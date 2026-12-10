@@ -15,8 +15,9 @@ shelling out to the CLI binary.
 
 Run Progress renders current controller state and live snapshots, including phase, lifecycle,
 tag/release counters, and item outcomes. Results displays final outcomes, failure details, reported artifact paths,
-and the runtime-provided resume command. Wizard start and GUI retry/artifact-opening actions remain unavailable;
-runtime actions go through `DesktopRunController`.
+and the runtime-provided resume command. Retry Failed Tags uses `DesktopRunController` to resume retryable failures
+with retained context and existing retry/checkpoint files. Wizard start and artifact opening remain unavailable.
+See [resume and retry](https://gfrm.envolvosystems.com.br/docs/guides/resume-and-retry).
 See [runtime events](https://gfrm.envolvosystems.com.br/docs/configuration/runtime-events).
 
 ## Quick Start
@@ -60,3 +61,11 @@ Test structure:
 - `test/e2e/` — simulated widget workflows (shell navigation, wizard steps, preflight review)
 
 Ticket validation: see [testing playbook](../docs/engineering/testing-playbook.md). Widget tests do not replace native desktop or live-forge tests.
+
+### Native desktop retry pilot
+
+On a configured macOS development machine run `yarn e2e:local` from the repository root.
+The driver fills the wizard and clicks **Retry Failed Tags** in the running app. This revision
+starts the first run through the controller after reviewing preflight. The fixture checks both
+runs against the GitLab destination and saves screenshots, HTTP writes and runtime artifacts.
+See the [local pilot guide](../docs/engineering/desktop-retry-pilot.md) for setup and evidence.

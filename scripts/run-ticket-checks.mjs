@@ -2,10 +2,11 @@
 import { parseTestEvidence } from './test-result-evidence.mjs';
 import { validateCiReportRevision } from './ci-validation-revision.mjs';
 import { realpathSync } from 'node:fs';
+import { acceptanceStatus, retryTicketId } from './e2e/contract.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { resolve, join } from 'node:path';
+import { resolve, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   classifyChanges, coverageResult, evaluateEvidence, inspectSecrets, readCoverage, redactLog, requiredEvidence,
@@ -23,8 +24,8 @@ export function parseOptions(args) {
     }
     options[key] = args[++index];
   }
-  if (!options.baselineOnly && (!options.base || !/^(GFRM-\d+|LOCAL-[a-z0-9-]+)$/.test(options.ticket || ''))) {
-    throw new Error('Use --base <fixed revision> --ticket GFRM-N [--baseline-report <file>]');
+  if (!options.baselineOnly && (!options.base || !/^([A-Z][A-Z0-9]*-\d+|LOCAL-[a-z0-9-]+)$/.test(options.ticket || ''))) {
+    throw new Error('Use --base <fixed revision> --ticket <issue-key-or-LOCAL-plan> [--baseline-report <file>]');
   }
   return options;
 }
@@ -141,6 +142,19 @@ export async function main(args = process.argv.slice(2)) {
           const bytes = await readFile(artifact.path);
           if (createHash('sha256').update(bytes).digest('hex') !== artifact.sha256) throw new Error('mismatch');
         } catch { result.status = 'pending'; result.reason = 'Evidence artifact missing or hash mismatch'; }
+      }
+    }
+    if (kind === 'native' && options.ticket === retryTicketId && result.status === 'passed') {
+      const bundle = resolve(options['evidence-dir'] || '', 'evidence');
+      try {
+        const data = JSON.parse(await readFile(join(bundle, 'acceptance.json'), 'utf8'));
+        const paths = evidence.artifacts.map(artifact => relative(bundle, resolve(artifact.path)).split(sep).join('/'));
+        if (!paths.includes('acceptance.json') || acceptanceStatus(data, head, {id: null, run_attempt: null}, paths) !== 'passed') {
+          throw Error('Unverified scenarios');
+        }
+      } catch {
+        result.status = 'pending';
+        result.reason = 'Requires the clean two-scenario GFRM-26 acceptance package.';
       }
     }
     report.checks.push({ name: `${kind}-acceptance`, ...result });

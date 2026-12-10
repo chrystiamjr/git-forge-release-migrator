@@ -78,8 +78,9 @@ final class NewMigrationWizardState {
         .toList(growable: false);
   }
 
-  DesktopRunStartRequest toRunStartRequest() {
+  DesktopRunStartRequest toRunStartRequest({String workdir = ''}) {
     return DesktopRunStartRequest(
+      workdir: workdir,
       sourceProvider: sourceProvider.id,
       sourceUrl: sourceUrl.trim(),
       sourceToken: sourceToken.trim(),

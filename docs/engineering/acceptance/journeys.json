@@ -1,0 +1,6 @@
+{
+  "recover-partial-migration-in-gui": {
+    "name": "Recover a partial migration in the desktop GUI",
+    "tier": 1
+  }
+}

@@ -30,7 +30,7 @@ jobs:
       - uses: ./.github/actions/quality-check
 
   gui-visual:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -44,16 +44,81 @@ jobs:
           CI_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/ci-validation-revision.mjs
       - name: Compare maintained page goldens
+        id: visual
         run: node ../scripts/run-dart.js --flutter test --tags visual test/visual
         working-directory: gui
+      - name: Collect canonical candidates and compare with the tested base
+        if: failure() && steps.visual.outcome == 'failure'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_tree="$RUNNER_TEMP/visual-base"
+          evidence="$RUNNER_TEMP/visual-review"
+          mkdir -p "$base_tree" "$evidence"
+          git archive "$CI_PR_BASE_SHA" gui dart_cli website/static/img .fvmrc | tar -x -C "$base_tree"
+          base_exit=0
+          (cd "$base_tree/gui" && flutter pub get --offline && flutter test --no-pub --tags visual test/visual --reporter expanded) > "$evidence/base.log" 2>&1 || base_exit=$?
+          BASE_VISUAL_EXIT="$base_exit" node scripts/collect-visual-candidates.mjs "$base_tree" "$evidence"
       - name: Upload golden diagnostics and proposed baselines
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gui-visual-results
+          name: gui-visual-results-${{ github.run_attempt }}
           path: |
             gui/test/goldens/
             gui/test/visual/failures/
+            ${{ runner.temp }}/visual-review/
+          retention-days: 14
+
+  desktop-pilot:
+    runs-on: macos-15
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select affected scenario
+        id: scope
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/e2e/policy.mjs >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/flutter-setup
+        if: steps.scope.outputs.applicable == 'true'
+      - name: Prepare Yarn
+        if: steps.scope.outputs.applicable == 'true'
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Use the CocoaPods version that generated the lockfile
+        if: steps.scope.outputs.applicable == 'true'
+        shell: bash
+        run: |
+          version="$(awk '/^COCOAPODS:/ {print $2}' gui/macos/Podfile.lock)"
+          if [[ "$(pod --version)" != "$version" ]]; then
+            export GEM_HOME="$RUNNER_TEMP/pilot-gems"
+            export GEM_PATH="$GEM_HOME"
+            gem install cocoapods --version "$version" --no-document --bindir "$GEM_HOME/bin"
+            echo "GEM_HOME=$GEM_HOME" >> "$GITHUB_ENV"
+            echo "GEM_PATH=$GEM_PATH" >> "$GITHUB_ENV"
+            echo "$GEM_HOME/bin" >> "$GITHUB_PATH"
+            [[ "$("$GEM_HOME/bin/pod" --version)" == "$version" ]]
+          fi
+      - name: Run native retry pilot
+        if: steps.scope.outputs.applicable == 'true'
+        shell: bash
+        run: |
+          trap 'git status --short; git diff --stat' EXIT
+          git status --short
+          yarn e2e:acceptance --out "$RUNNER_TEMP/desktop-acceptance"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.scope.outputs.applicable == 'true'
+        with:
+          name: desktop-pilot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/desktop-acceptance/GFRM-26-*/evidence/
+          if-no-files-found: error
           retention-days: 14
 
   ticket-validation:
