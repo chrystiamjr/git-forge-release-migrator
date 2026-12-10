@@ -4,8 +4,9 @@ import 'package:gfrm_gui/src/features/new_migration/application/new_migration_wi
 import 'package:gfrm_gui/src/theme/gfrm_app_theme.dart';
 
 final class NewMigrationSummaryCard extends StatelessWidget {
-  const NewMigrationSummaryCard({required this.state, super.key});
+  const NewMigrationSummaryCard({required this.state, this.selectedTagCount, super.key});
 
+  final int? selectedTagCount;
   final NewMigrationWizardState state;
 
   @override
@@ -34,7 +35,9 @@ final class NewMigrationSummaryCard extends StatelessWidget {
           _summaryRow(
             icon: Icons.sell_outlined,
             label: 'Tags',
-            value: state.migrateTags ? '${state.selectedTagCount} selected' : 'Skipped',
+            value: state.migrateTags
+                ? (selectedTagCount == null ? 'Preview unavailable' : '$selectedTagCount selected')
+                : 'Skipped',
           ),
           _summaryRow(
             icon: Icons.local_offer_outlined,

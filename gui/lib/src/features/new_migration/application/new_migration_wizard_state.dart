@@ -1,3 +1,6 @@
+// ignore_for_file: implementation_imports
+
+import 'package:gfrm_dart/src/migrations/selection.dart';
 import 'package:gfrm_gui/src/application/run/models/desktop_preflight_request.dart';
 import 'package:gfrm_gui/src/application/run/models/desktop_preflight_summary.dart';
 import 'package:gfrm_gui/src/application/run/models/desktop_run_start_request.dart';
@@ -24,17 +27,6 @@ final class NewMigrationWizardState {
     this.preflightSummary = const DesktopPreflightSummary.initial(),
   });
 
-  static const List<String> sampleTags = <String>[
-    'v2.1.0',
-    'v2.0.1',
-    'v2.0.0',
-    'v1.9.0',
-    'v1.8.5',
-    'v1.0.0',
-    'v0.9.0-beta',
-    'release-2024-01',
-  ];
-
   final int step;
   final MigrationProviderOption sourceProvider;
   final MigrationProviderOption targetProvider;
@@ -59,23 +51,11 @@ final class NewMigrationWizardState {
 
   bool get canStartMigration => !preflightSummary.hasBlockingErrors;
 
-  int get selectedTagCount => migrateTags ? matchingTags.length : 0;
-
-  List<String> get matchingTags {
+  List<String> matchingTags(List<String> eligibleTags) {
     if (!_isEmptyOrStrictSemver(fromTag) || !_isEmptyOrStrictSemver(toTag)) {
-      return <String>[];
+      return const <String>[];
     }
-
-    return sampleTags
-        .where((String tag) {
-          if (!_isStrictSemver(tag)) {
-            return false;
-          }
-          final bool afterFrom = fromTag.isEmpty || _isSemverGreaterOrEqual(tag, fromTag);
-          final bool beforeTo = toTag.isEmpty || _isSemverLessOrEqual(tag, toTag);
-          return afterFrom && beforeTo;
-        })
-        .toList(growable: false);
+    return SelectionService.filterTagRange(eligibleTags, fromTag.trim(), toTag.trim());
   }
 
   DesktopRunStartRequest toRunStartRequest({String workdir = ''}) {
@@ -149,52 +129,17 @@ final class NewMigrationWizardState {
     );
   }
 
-  static bool _isSemverGreaterOrEqual(String tag, String minTag) {
-    return _compareSemver(tag, minTag) >= 0;
-  }
-
-  static bool _isSemverLessOrEqual(String tag, String maxTag) {
-    return _compareSemver(tag, maxTag) <= 0;
-  }
-
-  static int _compareSemver(String a, String b) {
-    final List<int> aParts = _extractSemverParts(a);
-    final List<int> bParts = _extractSemverParts(b);
-
-    for (int i = 0; i < 3; i++) {
-      if (aParts[i] != bParts[i]) {
-        return aParts[i].compareTo(bParts[i]);
-      }
-    }
-    return 0;
-  }
-
-  static bool _isStrictSemver(String tag) {
-    return RegExp(r'^v\d+\.\d+\.\d+$').hasMatch(tag);
-  }
-
   static bool _isEmptyOrStrictSemver(String tag) {
     final String trimmed = tag.trim();
-    return trimmed.isEmpty || _isStrictSemver(trimmed);
+    return trimmed.isEmpty || SelectionService.semverTagPattern.hasMatch(trimmed);
   }
 
   static String _validatedRangeTag(String tag, String fieldName) {
     final String trimmed = tag.trim();
-    if (trimmed.isEmpty || _isStrictSemver(trimmed)) {
+    if (trimmed.isEmpty || SelectionService.semverTagPattern.hasMatch(trimmed)) {
       return trimmed;
     }
 
     throw ArgumentError.value(tag, fieldName, 'Expected strict semver tag format vX.Y.Z.');
-  }
-
-  static List<int> _extractSemverParts(String tag) {
-    final RegExp semverRegex = RegExp(r'^v(\d+)\.(\d+)\.(\d+)$');
-    final RegExpMatch? match = semverRegex.firstMatch(tag);
-
-    if (match == null || match.groupCount < 3) {
-      return <int>[0, 0, 0];
-    }
-
-    return <int>[int.parse(match.group(1)!), int.parse(match.group(2)!), int.parse(match.group(3)!)];
   }
 }

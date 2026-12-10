@@ -10,6 +10,8 @@ import 'package:gfrm_dart/src/application/run_result.dart';
 import 'package:gfrm_dart/src/application/run_service.dart';
 import 'package:gfrm_dart/src/core/logging.dart';
 import 'package:gfrm_dart/src/core/settings.dart';
+import 'package:gfrm_dart/src/core/adapters/provider_adapter.dart';
+import 'package:gfrm_dart/src/migrations/selection.dart';
 import 'package:gfrm_dart/src/models/runtime_options.dart';
 import 'package:gfrm_dart/src/providers/registry.dart';
 import 'package:gfrm_dart/src/runtime_events/runtime_event_sink.dart';
@@ -79,6 +81,18 @@ final class GfrmDesktopRunController implements DesktopRunController {
 
   @override
   Stream<String> get logStream => _logController.stream;
+
+  @override
+  Future<List<String>> listSourceReleaseTags(DesktopPreflightRequest request) async {
+    final RuntimeOptions options = mapDesktopPreflightRequestToRuntimeOptions(request);
+    if (options.sourceToken.isEmpty) {
+      throw StateError('Missing source token.');
+    }
+    final ProviderAdapter source = _registryFactory(options).get(options.sourceProvider);
+    final ProviderRef sourceRef = source.parseUrl(options.sourceUrl);
+    final releases = await source.listReleases(sourceRef, options.sourceToken);
+    return SelectionService.collectSelectedTags(releases, '', '');
+  }
 
   @override
   Future<DesktopPreflightSummary> evaluatePreflight(DesktopPreflightRequest request) async {

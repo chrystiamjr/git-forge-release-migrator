@@ -39,7 +39,10 @@ void main() {
       controller.updateFromTag('v2.0.1');
       controller.updateToTag('v2.1.0');
 
-      expect(container.read(newMigrationWizardProvider).matchingTags, <String>['v2.1.0', 'v2.0.1']);
+      expect(container.read(newMigrationWizardProvider).matchingTags(['v1.9.0', 'v2.0.1', 'v2.1.0']), <String>[
+        'v2.0.1',
+        'v2.1.0',
+      ]);
     });
 
     test('blocks invalid semver range from matching tag preview and request mapping', () {
@@ -50,7 +53,7 @@ void main() {
 
       controller.updateFromTag('v2');
 
-      expect(container.read(newMigrationWizardProvider).matchingTags, isEmpty);
+      expect(container.read(newMigrationWizardProvider).matchingTags(['v1.0.0']), isEmpty);
       expect(container.read(newMigrationWizardProvider).toRunStartRequest, throwsArgumentError);
     });
 
@@ -166,6 +169,9 @@ final class _ThrowingDesktopRunController implements DesktopRunController {
 
   @override
   Stream<String> get logStream => const Stream<String>.empty();
+
+  @override
+  Future<List<String>> listSourceReleaseTags(DesktopPreflightRequest request) => throw UnimplementedError();
 
   @override
   Future<DesktopPreflightSummary> evaluatePreflight(DesktopPreflightRequest request) {

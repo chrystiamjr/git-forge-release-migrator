@@ -142,3 +142,14 @@ O evento `run_started` é emitido como parte do stream ordenado de runtime event
 Use runtime events quando você precisar de visibilidade ordenada do runtime dentro da aplicação, testes ou futuras
 camadas de GUI. Use `summary.json`, `failed-tags.txt`, `migration-log.jsonl` e `gfrm resume` quando precisar do
 contrato operacional público para triagem e recuperação.
+
+## Prévia de tags de releases no desktop
+
+Ao abrir a etapa 2 de **New Migration**, o assistente consulta as releases da origem com a URL,
+o token de origem e o perfil informados. A prévia lista as tags de release no formato `vX.Y.Z`,
+sem duplicatas e em ordem numérica. Os dois limites do intervalo são inclusivos. Alterar o
+intervalo filtra as tags já carregadas na máquina.
+
+A prévia indica quando está carregando ou quando nenhuma release corresponde ao filtro. Se a
+consulta falhar, clique em **Try again** para tentar novamente. Alterar o repositório, o provedor
+de origem, o token ou o perfil exige nova consulta. A prévia só lê dados e também funciona em dry run.

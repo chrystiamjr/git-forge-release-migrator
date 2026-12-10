@@ -82,6 +82,9 @@ final class _FakeDesktopRunController implements DesktopRunController {
   }
 
   @override
+  Future<List<String>> listSourceReleaseTags(DesktopPreflightRequest request) => throw UnimplementedError();
+
+  @override
   Future<DesktopPreflightSummary> evaluatePreflight(DesktopPreflightRequest request) async {
     return const DesktopPreflightSummary.initial();
   }

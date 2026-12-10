@@ -6,6 +6,8 @@ Desktop Retry Failed Tags reuses the typed resume path; see the [resume guide](h
 
 Preflight and tag creation share the resolved commit within a single run. A new run resolves missing tags again.
 
+The desktop tag preview shares the migration engine’s release selection and inclusive range filter.
+
 ## Requirements
 
 - Flutter SDK `3.41.0` pinned via `.fvmrc` (ships Dart `3.11.0`)

@@ -178,6 +178,9 @@ final class _RunController implements DesktopRunController {
   }
 
   @override
+  Future<List<String>> listSourceReleaseTags(DesktopPreflightRequest request) => throw UnimplementedError();
+
+  @override
   Future<DesktopPreflightSummary> evaluatePreflight(DesktopPreflightRequest request) => throw UnimplementedError();
   @override
   Future<DesktopRunSession> startRun(DesktopRunStartRequest request) => throw UnimplementedError();

@@ -92,6 +92,7 @@ Artifact contract:
 
 2. Release selection:
 - release migration targets semver tags only (`vX.Y.Z`)
+- the desktop selection preview uses the source release list and the same inclusive semver range as the engine
 
 3. Idempotency and resume:
 - terminal checkpoint states prevent repeated work

@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gfrm_gui/src/application/run/models/desktop_preflight_check_item.dart';
 import 'package:gfrm_gui/src/application/run/models/desktop_preflight_summary.dart';
-import 'package:gfrm_gui/src/app/gfrm_app.dart';
+import '../support/wizard_test_app.dart';
 import 'package:gfrm_gui/src/features/new_migration/application/new_migration_wizard_controller.dart';
 import 'package:gfrm_gui/src/features/new_migration/application/new_migration_wizard_state.dart';
 import 'package:gfrm_gui/src/features/new_migration/presentation/organisms/new_migration_preflight_step.dart';
@@ -16,7 +15,7 @@ void main() {
       _setDesktopSurface(tester);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: GfrmApp()));
+      await tester.pumpWidget(wizardTestApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('NEW MIGRATION'));
