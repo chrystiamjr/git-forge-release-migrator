@@ -87,6 +87,7 @@ Artifact contract:
 
 1. Tags-first order:
 - tags migrate before releases
+- create each missing tag at the commit verified by preflight for this run; a new run resolves it again
 - `--skip-tags` is only safe when destination tags already exist
 
 2. Release selection:

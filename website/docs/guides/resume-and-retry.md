@@ -52,6 +52,10 @@ available to internal consumers.
 
 ## Missing target history
 
+When preflight confirms a commit for a missing destination tag, that run uses the same SHA to create
+the tag even if the source tag moves. A new migration or resume resolves the source again for each
+selected tag that still needs creation.
+
 If `resume` or `migrate` stops before tag creation because the target forge does not contain the commit object
 referenced by a source tag:
 
