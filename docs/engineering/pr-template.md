@@ -9,7 +9,7 @@ Use this structure for every PR opened against `main`.
 
 ## Context
 
-YouTrack: <unique trusted issue URL>
+<!-- Optional: link the related Linear issue for planning context. CI validates GitHub revisions and evidence. -->
 
 <!-- What was the state before this PR?
      Why is this change needed now?

@@ -6,7 +6,7 @@ import { eventNumber, handleEvent, publishCheck } from './ticket-delivery-event.
 const config = JSON.parse(await readFile(new URL('../.github/ticket-delivery.json', import.meta.url), 'utf8'));
 
 test('delivery CLI modules can be imported from stdin without executing their commands', () => {
-  const modules = ['run-ticket-checks.mjs', 'ticket-pr-sync.mjs', 'ticket-delivery-event.mjs', 'prepare-validation-baseline.mjs'];
+  const modules = ['run-ticket-checks.mjs', 'ticket-delivery-event.mjs', 'prepare-validation-baseline.mjs'];
   const input = modules.map((name) => `await import(${JSON.stringify(new URL(name, import.meta.url).href)});`).join('\n');
   const result = spawnSync(process.execPath, ['--input-type=module', '-'], { input, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
@@ -34,18 +34,18 @@ test('owned checks update idempotently without changing another app check', asyn
   assert.equal(calls[0].body.conclusion, 'failure');
 });
 
-test('standalone process PR still requires human decision and never writes tracker', async () => {
+test('human review requires only GitHub metadata and emits only the head-bound human check', async () => {
   const writes = [];
-  const p = { number: 69, body: 'Process plan: LOCAL-delivery-contract', head: { sha: 'a'.repeat(40) }, base: { ref: 'main', repo: { full_name: config.repository } } };
+  const p = { number: 69, state: 'open', body: 'No tracker reference', head: { sha: 'a'.repeat(40) }, base: { ref: 'main', repo: { full_name: config.repository } } };
   const api = { async gh(path, method, body) {
     if (method) { writes.push(body); return {}; }
     if (path.endsWith('/pulls/69')) return p;
     return path.includes('/check-runs') ? { check_runs: [] } : [];
-  }, async yt() { throw new Error('Tracker must not be called'); } };
-  const result = await handleEvent(api, config, { repository: { full_name: config.repository }, pull_request: { number: 69 } }, true);
-  assert.equal(result.status, 'not_applicable');
+  } };
+  const result = await handleEvent(api, config, { repository: { full_name: config.repository }, workflow_run: {event: 'pull_request', head_sha: p.head.sha, pull_requests: [{number: 69}]} });
+  assert.equal(result.status, 'pending');
   assert.equal(writes.find((row) => row.name === 'human-review').conclusion, 'failure');
-  assert.equal(writes.find((row) => row.name === 'ticket-link').conclusion, 'success');
+  assert.deepEqual(writes.map(row => row.name), ['human-review']);
 });
 
 test('privileged workflows checkout trusted default branch and install no head dependencies', async () => {
@@ -57,4 +57,35 @@ test('privileged workflows checkout trusted default branch and install no head d
 import { auxiliaryReviewContexts } from './review-pr.mjs';
 test('auxiliary bot cannot deadlock solo human review; quality gates remain required', () => {
   assert.deepEqual(auxiliaryReviewContexts(['test', 'ticket-validation', 'human-review', 'ticket-link']), ['test', 'ticket-validation']);
+});
+
+test('Quality Checks delivery refresh verifies the current PR head before writing', async () => {
+  const event = {repository: {full_name: config.repository}, workflow_run: {
+    event: 'pull_request', head_sha: 'a'.repeat(40), pull_requests: [{number: 69}],
+  }};
+  assert.equal(eventNumber(event, config.repository), 69);
+  const api = { async gh(path) {
+    assert.equal(path, '/repos/' + config.repository + '/pulls/69');
+    return {state: 'open', base: {ref: 'main', repo: {full_name: config.repository}}, head: {sha: 'b'.repeat(40)}};
+  }};
+  assert.equal((await handleEvent(api, config, event)).status, 'not_applicable');
+  event.workflow_run.pull_requests = [];
+  assert.equal(eventNumber(event, config.repository), null);
+});
+
+import { createApi, githubList } from './ticket-pr-api.mjs';
+test('GitHub collections are paginated', async () => {
+  const rows = Array.from({ length: 100 }, (_, id) => ({ id }));
+  assert.equal((await githubList({ gh: async (path) => new URL(path, 'https://api.github.com').searchParams.get('page') === '1' ? rows : [{ id: 101 }] }, '/repos/x/y/issues/1/comments')).length, 101);
+});
+
+test('HTTP failures expose status only, reject redirects and never include credentials', async () => {
+  for (const status of [401, 403, 404, 429]) {
+    const api = createApi({ GH_TOKEN: 'private-token' }, async (_url, options) => {
+      assert.equal(options.redirect, 'error');
+      return { ok: false, status };
+    });
+    await assert.rejects(api.gh('/repos/x/y/pulls/1'), new RegExp(`\\(${status}\\)`));
+  }
+  await assert.rejects(createApi({}, async () => {}).gh('/repos/x/y/pulls/1'), /credential/);
 });
