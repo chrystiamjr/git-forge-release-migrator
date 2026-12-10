@@ -13,6 +13,8 @@ abstract interface class DesktopRunController {
 
   Stream<String> get logStream;
 
+  Future<List<String>> listSourceReleaseTags(DesktopPreflightRequest request);
+
   Future<DesktopPreflightSummary> evaluatePreflight(DesktopPreflightRequest request);
 
   Future<DesktopRunSession> startRun(DesktopRunStartRequest request);

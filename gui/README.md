@@ -20,6 +20,8 @@ with retained context and existing retry/checkpoint files. Wizard start and arti
 See [resume and retry](https://gfrm.envolvosystems.com.br/docs/guides/resume-and-retry).
 See [runtime events](https://gfrm.envolvosystems.com.br/docs/configuration/runtime-events).
 
+Step 2 loads eligible releases from the source using the wizard credentials. Editing the tag range filters the loaded list. A failed preview can be retried in place.
+
 ## Quick Start
 
 From the repository root:

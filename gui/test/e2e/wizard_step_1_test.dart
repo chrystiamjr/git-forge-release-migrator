@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:gfrm_gui/src/app/gfrm_app.dart';
+import '../support/wizard_test_app.dart';
 
 void main() {
   group('Wizard Step 1: Repository Validation E2E', () {
@@ -10,7 +9,7 @@ void main() {
       _setDesktopSurface(tester);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: GfrmApp()));
+      await tester.pumpWidget(wizardTestApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('NEW MIGRATION'));
@@ -25,7 +24,7 @@ void main() {
       _setDesktopSurface(tester);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: GfrmApp()));
+      await tester.pumpWidget(wizardTestApp());
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('NEW MIGRATION'));

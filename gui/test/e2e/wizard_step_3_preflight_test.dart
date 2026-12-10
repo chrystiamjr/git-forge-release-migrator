@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:gfrm_gui/src/application/run/models/desktop_preflight_check_item.dart';
 import 'package:gfrm_gui/src/application/run/models/desktop_preflight_summary.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gfrm_gui/src/app/gfrm_app.dart';
+import 'package:gfrm_gui/src/features/new_migration/application/source_release_tags_provider.dart';
 import 'package:gfrm_gui/src/features/new_migration/application/new_migration_wizard_controller.dart';
 import 'package:gfrm_gui/src/features/new_migration/application/new_migration_wizard_state.dart';
 import 'package:gfrm_gui/src/features/new_migration/presentation/organisms/new_migration_preflight_step.dart';
@@ -16,7 +17,18 @@ void main() {
       _setDesktopSurface(tester);
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(const ProviderScope(child: GfrmApp()));
+      int lookups = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sourceReleaseTagsProvider.overrideWith((ref) async {
+              lookups++;
+              return ['v7.1.0', 'v7.10.0'];
+            }),
+          ],
+          child: const GfrmApp(),
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('NEW MIGRATION'));
@@ -49,6 +61,16 @@ void main() {
       expect(find.text('Preflight Results'), findsOneWidget);
       expect(find.text('Migration Summary'), findsOneWidget);
       expect(find.text('START MIGRATION'), findsOneWidget);
+      expect(find.text('2 selected'), findsOneWidget);
+      await tester.ensureVisible(find.text('BACK'));
+      await tester.tap(find.text('BACK'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(Chip, 'v7.10.0'), findsOneWidget);
+      expect(lookups, 1);
+      await tester.ensureVisible(find.text('BACK'));
+      await tester.tap(find.text('BACK'));
+      await tester.pumpAndSettle();
+      expect(find.text('Step 1 of 3'), findsOneWidget);
     });
 
     testWidgets('renders all preflight check types (OK, Warning, Error)', (WidgetTester tester) async {

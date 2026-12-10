@@ -8,8 +8,9 @@ import 'package:gfrm_gui/src/features/new_migration/presentation/molecules/new_m
 import 'package:gfrm_gui/src/theme/gfrm_app_theme.dart';
 
 final class NewMigrationPreflightStep extends StatelessWidget {
-  const NewMigrationPreflightStep({required this.state, required this.controller, super.key});
+  const NewMigrationPreflightStep({required this.state, required this.controller, this.selectedTagCount, super.key});
 
+  final int? selectedTagCount;
   final NewMigrationWizardState state;
   final NewMigrationWizardController controller;
 
@@ -22,7 +23,7 @@ final class NewMigrationPreflightStep extends StatelessWidget {
       children: <Widget>[
         NewMigrationPreflightResultsCard(state: state),
         SizedBox(height: unit.s6),
-        NewMigrationSummaryCard(state: state),
+        NewMigrationSummaryCard(state: state, selectedTagCount: selectedTagCount),
         SizedBox(height: unit.s6),
         Row(
           children: <Widget>[

@@ -35,6 +35,9 @@ class MigrationContext {
   final String checkpointSignature;
   final Map<String, String> checkpointState;
   final List<String> selectedTags;
+
+  // Per-run commit verified at the destination, or an empty SHA when the source could not resolve the tag.
+  final Map<String, String> preflightTagShas = <String, String>{};
   final Set<String> targetTags;
   final Set<String> targetReleaseTags;
   final Set<String> failedTags;

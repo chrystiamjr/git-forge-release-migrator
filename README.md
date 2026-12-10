@@ -15,6 +15,10 @@
 `gfrm` is a resilient cross-forge CLI that migrates **tags, releases, notes, and assets** across GitHub, GitLab, and
 Bitbucket with idempotent retries.
 
+Tag creation uses the commit verified during that run. See [resume and retry](https://gfrm.envolvosystems.com.br/docs/guides/resume-and-retry#missing-target-history).
+
+The desktop migration wizard previews eligible release tags from the selected source. See the [desktop guide](https://gfrm.envolvosystems.com.br/docs/configuration/runtime-events#desktop-release-tag-preview).
+
 ## Documentation
 
 Full documentation is available at **[gfrm.envolvosystems.com.br](https://gfrm.envolvosystems.com.br/)**.

@@ -140,3 +140,13 @@ The `run_started` event is emitted as part of the ordered runtime event stream. 
 Use runtime events when you need ordered runtime visibility inside the app, tests, or future GUI layers.
 Use `summary.json`, `failed-tags.txt`, `migration-log.jsonl`, and `gfrm resume` when you need the public operational
 contract for triage and recovery.
+
+## Desktop release tag preview
+
+Opening step 2 of **New Migration** loads releases from the selected source using the source URL,
+token and settings profile entered in the wizard. The preview lists unique `vX.Y.Z` release tags
+in numeric order. Both range limits are inclusive. Editing the range filters the loaded tags locally.
+
+The preview shows when it is loading or when no release matches. If loading fails, choose **Try again**.
+Changing the source repository, source provider, token or profile requires a new lookup. While you type the profile name, the wizard waits for a short pause before querying the source. Previewing is
+read-only and also works with dry run selected.

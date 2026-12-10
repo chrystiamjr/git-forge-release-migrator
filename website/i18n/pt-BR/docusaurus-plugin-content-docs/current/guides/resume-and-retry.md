@@ -53,6 +53,10 @@ disponíveis para consumidores internos.
 
 ## Histórico ausente no destino
 
+Quando o preflight confirma um commit para uma tag ausente no destino, a execução usa esse mesmo SHA
+para criar a tag, mesmo que a tag de origem mude. Uma nova migração ou retomada consulta a origem de
+novo para cada tag selecionada que ainda precisa ser criada.
+
 Se `resume` ou `migrate` parar antes da criação das tags porque o forge de destino não contém o objeto de commit
 referenciado por uma tag da origem:
 

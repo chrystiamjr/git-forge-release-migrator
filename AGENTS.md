@@ -87,10 +87,12 @@ Artifact contract:
 
 1. Tags-first order:
 - tags migrate before releases
+- create each missing tag at the commit verified by preflight for this run; a new run resolves it again
 - `--skip-tags` is only safe when destination tags already exist
 
 2. Release selection:
 - release migration targets semver tags only (`vX.Y.Z`)
+- the desktop selection preview uses the source release list and the same inclusive semver range as the engine
 
 3. Idempotency and resume:
 - terminal checkpoint states prevent repeated work
