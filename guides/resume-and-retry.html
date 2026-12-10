@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.1">
 <title data-rh="true">Resume and Retry | Git Forge Release Migrator</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://gfrm.envolvosystems.com.br/guides/resume-and-retry"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" property="og:locale:alternate" content="pt_BR"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Resume and Retry | Git Forge Release Migrator"><meta data-rh="true" name="description" content="Use gfrm resume whenever a run is interrupted or partially failed."><meta data-rh="true" property="og:description" content="Use gfrm resume whenever a run is interrupted or partially failed."><link data-rh="true" rel="icon" href="/img/favicon.svg"><link data-rh="true" rel="canonical" href="https://gfrm.envolvosystems.com.br/guides/resume-and-retry"><link data-rh="true" rel="alternate" href="https://gfrm.envolvosystems.com.br/guides/resume-and-retry" hreflang="en"><link data-rh="true" rel="alternate" href="https://gfrm.envolvosystems.com.br/pt-BR/guides/resume-and-retry" hreflang="pt-BR"><link data-rh="true" rel="alternate" href="https://gfrm.envolvosystems.com.br/guides/resume-and-retry" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Resume and Retry","item":"https://gfrm.envolvosystems.com.br/guides/resume-and-retry"}]}</script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap"><link rel="stylesheet" href="/assets/css/styles.c9e860d8.css">
-<script src="/assets/js/runtime~main.c072c040.js" defer="defer"></script>
+<script src="/assets/js/runtime~main.4ce09570.js" defer="defer"></script>
 <script src="/assets/js/main.19807eb9.js" defer="defer"></script>
 </head>
 <body>
@@ -44,6 +44,9 @@ alone do not establish availability. Terminal resume remains available when you 
 the written artifacts as the authoritative retry path, even when runtime completion or failure events are also
 available to internal consumers.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="missing-target-history">Missing target history<a href="#missing-target-history" class="hash-link" aria-label="Direct link to Missing target history" title="Direct link to Missing target history" translate="no">​</a></h2>
+<p>When preflight confirms a commit for a missing destination tag, that run uses the same SHA to create
+the tag even if the source tag moves. A new migration or resume resolves the source again for each
+selected tag that still needs creation.</p>
 <p>If <code>resume</code> or <code>migrate</code> stops before tag creation because the target forge does not contain the commit object
 referenced by a source tag:</p>
 <ul>
