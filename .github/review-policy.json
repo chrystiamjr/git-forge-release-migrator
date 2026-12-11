@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "description": "AC-006 synthetic webhook trial. Publication ownership stays local.",
+  "repository": {
+    "full_name": "chrystiamjr/git-forge-release-migrator",
+    "id": 1171354127
+  },
+  "enrollment": {
+    "mode": "shadow",
+    "publication_owner": "local"
+  },
+  "rules": {
+    "instructions": [
+      "AGENTS.md"
+    ],
+    "path_rules": [],
+    "metrics": {},
+    "exceptions": []
+  },
+  "checks": {
+    "analysis_prerequisites": [],
+    "merge_required_source": "github_rules_and_branch_protection",
+    "optional": [
+      "validation-contract"
+    ]
+  },
+  "spec_context": {
+    "roots": [
+      "docs/specs",
+      "docs/adr"
+    ],
+    "declarations": [
+      "Spec:",
+      "Related spec:",
+      "ADR:"
+    ]
+  },
+  "validation": {
+    "kind": "policy",
+    "path": "docs/testing/validation-policy.json",
+    "presence_check": "advisory"
+  },
+  "ai": {
+    "provider": "claude",
+    "profile": "ac006-canary",
+    "max_completed_rounds": 4,
+    "verification_mode": "preserve_current_rollout"
+  }
+}
