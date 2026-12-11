@@ -1,3 +1,5 @@
+## [0.23.1](https://github.com/chrystiamjr/git-forge-release-migrator/compare/v0.23.0...v0.23.1) (2026-12-11)
+
 ## [0.23.0](https://github.com/chrystiamjr/git-forge-release-migrator/compare/v0.22.0...v0.23.0) (2026-12-10)
 
 ## [0.22.0](https://github.com/chrystiamjr/git-forge-release-migrator/compare/v0.21.0...v0.22.0) (2026-12-10)
