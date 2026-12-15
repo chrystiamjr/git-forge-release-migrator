@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "AC-006 synthetic webhook trial. Publication ownership stays local.",
+  "description": "AC-023 controlled shadow pilot. Local publication only. Central approval required.",
   "repository": {
     "full_name": "chrystiamjr/git-forge-release-migrator",
     "id": 1171354127
@@ -41,8 +41,8 @@
     "presence_check": "advisory"
   },
   "ai": {
-    "provider": "claude",
-    "profile": "ac006-canary",
+    "provider": "agy",
+    "profile": "ac023-agy-1.5.30-gemini-4-neon-low",
     "max_completed_rounds": 4,
     "verification_mode": "preserve_current_rollout"
   }
