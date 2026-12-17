@@ -61,7 +61,7 @@ jobs:
           BASE_VISUAL_EXIT="$base_exit" node scripts/collect-visual-candidates.mjs "$base_tree" "$evidence"
       - name: Upload golden diagnostics and proposed baselines
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gui-visual-results-${{ github.run_attempt }}
           path: |
