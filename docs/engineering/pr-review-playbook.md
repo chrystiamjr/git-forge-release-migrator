@@ -85,8 +85,8 @@ is loaded; discussions never automatically become repository policy.
 
 ### One required-tests checklist
 
-The metadata-only PR Review Lifecycle workflow creates one bot-owned **Required tests** comment on open/reopen,
-including draft PRs, and refreshes its scope on pushes. It runs trusted default-branch scripts; it never executes
+The metadata-only PR Review Lifecycle workflow creates one bot-owned **Required tests** comment for a ready PR
+on open, reopen or ready_for_review and refreshes its scope on pushes while the PR remains ready. It runs trusted default-branch scripts; it never executes
 PR-head code. When Quality Checks completes, a separate evidence job updates that comment before AI analysis.
 The review publisher merges additional scenarios into the same comment before publishing its verdict. Reviews
 link to the checklist instead of repeating a "Tests needed" section.
@@ -150,8 +150,10 @@ validate their fixtures locally first and observe a disposable PR after human me
 
 Each PR gets at most `AI_REVIEW_MAX_ROUNDS` AI rounds (default 3); later pushes get the deterministic rules only.
 To buy one more round, add the `ai-review` label and re-run the Automated PR Review workflow; the bot removes the label
-after using it. Draft PRs get no AI round until they are marked ready for review. While AI is deferred (draft or
-limit), a last AI round that found blocking issues keeps the PR blocked with `llm_review_pending` until another AI round
+after using it. Drafts still run Quality Checks. The bot requires a live, open PR with draft explicitly false before
+starting review and before each write. Converting back to draft requests cancellation. Existing reviews remain in
+the history. Marking a PR ready triggers Quality Checks again and enables review on the current head.
+When the AI round limit defers analysis, a last AI round that found blocking issues keeps the PR blocked with `llm_review_pending` until another AI round
 verifies the fixes. Every completed AI round leaves a review carrying its round marker, a COMMENT when checks are still
 pending, and only reviews written by the bot identity (`REVIEW_BOT_LOGIN`, resolved by the workflow) count. A run that finds the PR merged or
 closed, before reviewing or before publishing, posts nothing.

@@ -78,7 +78,7 @@ test('history paginates threads and replies, validates bot authorship, and retai
 });
 
 function fixture() {
-  const state = { pull: { state: 'open', head: { sha: head }, base: { sha: base } }, issues: [], comments: [], reviews: [], writes: [], closeAfter: Infinity };
+  const state = { pull: { state: 'open', draft: false, head: { sha: head }, base: { sha: base } }, issues: [], comments: [], reviews: [], writes: [], closeAfter: Infinity };
   const request = async (path, options = {}) => {
     const clean = path.split('?')[0];
     if (!options.method || options.method === 'GET') {
@@ -421,4 +421,33 @@ test('checklist shows desktop evidence for renamed pilot paths and waives unrela
   files = [{filename: 'docs/unrelated.md'}];
   await updateChecklist({...input, evidence: {head}});
   assert.match(f.state.issues[0].body, /GUI retry\): waived by path policy/);
+});
+
+test('drafts never publish any verdict, comment, dismissal or extra-round label change', async () => {
+  for (const draft of [true, undefined]) {
+    for (const verdict of ['approve', 'request_changes', 'wait']) {
+      const f = fixture();
+      f.state.pull.draft = draft;
+      f.state.reviews.push({ id: 7, user: { login: 'review[bot]' }, state: 'CHANGES_REQUESTED', body: marker });
+      await assert.rejects(publishResult({ head_sha: head, verdict, marker, findings: [], consume_extra_round_label: true }, {
+        repository: 'o/r', number: 1, botLogin: 'review[bot]', request: f.request,
+        evidenceLoader: () => assert.fail('Unexpected evidence collection'),
+      }), ReviewStopped);
+      assert.deepEqual(f.state.writes, []);
+      assert.equal(f.state.reviews[0].state, 'CHANGES_REQUESTED');
+    }
+  }
+});
+
+test('conversion after checklist write blocks approval even with unchanged head', async () => {
+  const f = fixture();
+  const request = async (path, options) => {
+    const result = await f.request(path, options);
+    if (f.state.writes.length) f.state.pull.draft = true;
+    return result;
+  };
+  await assert.rejects(publishResult({ head_sha: head, verdict: 'approve', marker, findings: [] }, {
+    repository: 'o/r', number: 1, botLogin: 'review[bot]', request, evidenceLoader: async () => ({}),
+  }), ReviewStopped);
+  assert.deepEqual(f.state.writes.map(write => write.path), ['/repos/o/r/issues/1/comments']);
 });

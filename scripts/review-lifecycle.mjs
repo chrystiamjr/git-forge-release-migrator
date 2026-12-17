@@ -8,6 +8,7 @@ export async function assertReviewCurrent(repository, number, head, request = gi
   if (pull.state !== 'open' || pull.merged || (head && pull.head.sha !== head)) {
     throw new ReviewStopped('PR closed, merged, or changed since this review started');
   }
+  if (pull.draft !== false) throw new ReviewStopped('Review requires a PR confirmed ready for review');
   return pull;
 }
 
