@@ -1887,11 +1887,8 @@ export async function runReview({ aiReviewer = runAiReview } = {}) {
   assertRequiredEnv();
 
   const { owner, repo } = parseRepository(REPOSITORY);
-  const pullRequest = await githubRequest(`/repos/${owner}/${repo}/pulls/${PR_NUMBER}`);
-  // A run queued before the merge or close must not review or comment afterwards.
-  if (pullRequest.state !== 'open' || pullRequest.merged || (process.env.REVIEW_EXPECTED_HEAD && process.env.REVIEW_EXPECTED_HEAD !== pullRequest.head.sha)) {
-    return { pr_number: PR_NUMBER, verdict: 'skip', skip_reason: 'PR closed, merged, or triggering revision is stale.', findings: [], marker: AUTO_REVIEW_MARKER };
-  }
+  const pullRequest = await assertReviewCurrent(REPOSITORY, PR_NUMBER, process.env.REVIEW_EXPECTED_HEAD);
+
   if (!process.env.REVIEW_BOT_LOGIN) throw new Error('Verified review bot identity required');
 
   const files = await paginate(`/repos/${owner}/${repo}/pulls/${PR_NUMBER}/files`);
