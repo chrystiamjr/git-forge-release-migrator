@@ -49,7 +49,7 @@ export async function handleEvent(api, config, event) {
   console.log('Publishing human-review for PR %d at %s (%s)', number, pull.head.sha, decision ? 'reviewed' : 'pending');
   await publishCheck(api, config, pull, 'human-review', !!decision,
     decision ? `Human decision: ${decision.url}\nReviewed head: ${decision.head_sha}`
-      : `Maintainer must review current head ${pull.head.sha} and personally post /reviewed (automatic SHA capture) or /reviewed ${pull.head.sha}. Delayed or changed PRs need a new comment or explicit SHA. Bot approval is auxiliary; merge remains manual.`);
+      : `Maintainer must review current head ${pull.head.sha} and personally post /reviewed (automatic SHA capture) or /reviewed ${pull.head.sha}. Fork PRs require the explicit SHA. For automatic capture on same-repository PRs, post a new comment after a check starts for the current head. Bot approval is auxiliary; merge remains manual.`);
   return {status: decision ? 'reviewed' : 'pending', head_sha: pull.head.sha};
 }
 

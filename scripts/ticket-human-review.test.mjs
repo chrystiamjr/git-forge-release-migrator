@@ -13,7 +13,12 @@ function fixture() {
     created_at: '2026-10-09T12:00:00Z', updated_at: '2026-10-09T12:00:00Z', html_url: 'https://github.com/example/comment/42',
     issue_url: `https://api.github.com/repos/${config.repository}/issues/72` };
   const pull = { number: 72, state: 'open', merged: false, body: 'Process plan: LOCAL-optional-review-sha', updated_at: comment.created_at,
-    head: { sha: head }, base: { ref: 'main', repo: { full_name: config.repository } } };
+    head: { sha: head, ref: 'fix/review', repo: { full_name: config.repository } },
+    base: { ref: 'main', repo: { full_name: config.repository } } };
+  const activity = [{ ref: 'refs/heads/fix/review', after: head, timestamp: '2026-10-09T11:58:30Z' }];
+  const revision = { sha: head, commit: { committer: { date: '2026-10-09T11:58:00Z' } } };
+  const check = { app: { slug: 'github-actions' }, head_sha: head, started_at: '2026-10-09T11:59:00Z',
+    pull_requests: [{ number: pull.number, head: { sha: head } }] };
   const runs = [];
   const writes = [];
   const api = { async gh(path, method, body) {
@@ -23,14 +28,73 @@ function fixture() {
       return runs.at(-1);
     }
     if (method === 'PATCH') { Object.assign(runs.find((run) => path.endsWith(`/${run.id}`)), body); return {}; }
-    if (path.includes('/check-runs')) return { check_runs: runs.filter((run) => run.head_sha === pull.head.sha) };
+    if (path.includes('/check-runs')) return { check_runs: [check, ...runs].filter((run) => run.head_sha === pull.head.sha) };
+    if (path === `/repos/${config.repository}/commits/${pull.head.sha}`) return structuredClone(revision);
+    if (path === `/repos/${config.repository}/activity?ref=refs%2Fheads%2Ffix%2Freview&direction=desc&per_page=1`) return activity;
     if (path.includes('/issues/comments/')) return structuredClone(comment);
     if (path.includes('/issues/72/comments')) return [structuredClone(comment)];
     return structuredClone(pull);
   }, async yt() { throw new Error('Standalone PR must not access tracker'); } };
   const event = { action: 'created', repository: { full_name: config.repository }, issue: { number: 72, pull_request: {} }, comment: structuredClone(comment) };
-  return { api, pull, comment, event, runs, writes };
+  return { api, pull, comment, event, runs, writes, revision, check, activity };
 }
+
+test('PR metadata updates after /reviewed do not invalidate the unchanged head', async () => {
+  for (const updated of ['2026-10-09T12:00:01Z', '2026-10-09T12:30:00Z']) {
+    const f = fixture();
+    f.pull.updated_at = updated;
+    assert.equal((await handleEvent(f.api, config, f.event)).status, 'reviewed');
+    assert.equal(f.runs[0].head_sha, head);
+  }
+});
+
+test('a force push back to a previously checked head cannot capture a delayed review', async () => {
+  const f = fixture();
+  f.activity[0] = { ...f.activity[0], activity_type: 'force_push', before: 'b'.repeat(40), timestamp: '2026-10-09T12:00:01Z' };
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'pending');
+  assert.deepEqual(f.writes.map(run => run.name), ['human-review']);
+});
+
+test('fork PRs require an explicit SHA even if a check lists the PR', async () => {
+  const f = fixture();
+  f.pull.head.repo.full_name = 'contributor/fork';
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'pending');
+  assert.match(f.runs[0].output.summary, /fork/i);
+  f.comment.body = f.event.comment.body = `/reviewed ${head}`;
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'reviewed');
+  assert.deepEqual(f.writes.map(run => run.name), ['human-review']);
+});
+
+test('automatic capture tolerates only small commit clock skew and requires prior PR head evidence', async () => {
+  const skew = fixture();
+  skew.revision.commit.committer.date = '2026-10-09T12:00:02Z';
+  await captureReviewBinding(skew.api, config, skew.pull, skew.event);
+  assert.equal(skew.writes.length, 1);
+  for (const mutate of [
+    (f) => { f.revision.commit.committer.date = '2026-10-09T12:00:03Z'; },
+    (f) => { f.revision.commit.committer.date = 'invalid'; },
+    (f) => { f.revision.sha = 'b'.repeat(40); },
+    (f) => { f.check.started_at = '2026-10-09T12:00:01Z'; },
+    (f) => { f.check.pull_requests = []; },
+    (f) => { f.check.pull_requests[0].number++; },
+    (f) => { f.check.pull_requests[0].head.sha = 'b'.repeat(40); },
+    (f) => { f.check.app.slug = 'other'; },
+    (f) => { f.activity.length = 0; },
+    (f) => { f.activity[0].timestamp = f.comment.created_at; },
+    (f) => { f.activity[0].timestamp = 'invalid'; },
+    (f) => { f.activity[0].after = 'b'.repeat(40); },
+    (f) => { f.activity[0].ref = 'refs/heads/other'; },
+    (f) => {
+      f.comment.created_at = f.comment.updated_at = 'invalid';
+      f.event.comment = structuredClone(f.comment);
+    },
+  ]) {
+    const f = fixture();
+    mutate(f);
+    await captureReviewBinding(f.api, config, f.pull, f.event);
+    assert.equal(f.writes.length, 0, String(mutate));
+  }
+});
 
 test('bare review persists a verified head binding, is idempotent and survives a new process', async () => {
   const f = fixture();
@@ -51,6 +115,9 @@ test('workflow accepts bare review but never binds it again after a push or even
   assert.equal(f.runs.find((run) => run.name === 'human-review').conclusion, 'success');
   f.pull.head.sha = 'b'.repeat(40);
   f.pull.updated_at = '2026-10-09T12:01:00Z';
+  // The new push contains an older commit. Replaying the original comment must still fail.
+  f.revision.sha = f.check.head_sha = f.check.pull_requests[0].head.sha = f.pull.head.sha;
+  f.check.started_at = f.pull.updated_at;
   await handleEvent(f.api, config, f.event);
   assert.equal(f.writes.filter((run) => run.name.startsWith('human-review-record-')).length, 1);
   assert.equal(f.runs.find((run) => run.name === 'human-review' && run.head_sha === f.pull.head.sha).conclusion, 'failure');
@@ -60,9 +127,8 @@ test('workflow accepts bare review but never binds it again after a push or even
   assert.equal(f.runs.find((run) => run.name === 'human-review' && run.head_sha === f.pull.head.sha).conclusion, 'success');
 });
 
-test('delayed, closed, edited, unauthorized, wrong-issue and non-created comments cannot create a binding', async () => {
+test('closed, edited, unauthorized, wrong-issue and non-created comments cannot create a binding', async () => {
   for (const mutate of [
-    (f) => { f.pull.updated_at = '2026-10-09T12:01:00Z'; },
     (f) => { f.pull.state = 'closed'; f.pull.merged = true; },
     (f) => { f.comment.updated_at = '2026-10-09T12:01:00Z'; },
     (f) => { f.comment.user.type = 'Bot'; },
