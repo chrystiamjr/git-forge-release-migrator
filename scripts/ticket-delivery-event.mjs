@@ -33,14 +33,14 @@ export async function handleEvent(api, config, event) {
   const number = eventNumber(event, config.repository);
   if (!number) return { status: 'not_applicable' };
   const observedPull = await api.gh(`/repos/${config.repository}/pulls/${number}`);
-  if (observedPull.base?.ref !== 'main' || observedPull.base.repo.full_name !== config.repository ||
+  if (!config.targetBranches.includes(observedPull.base?.ref) || observedPull.base.repo.full_name !== config.repository ||
       observedPull.state !== 'open' || (event.workflow_run && observedPull.head.sha !== event.workflow_run.head_sha)) {
     return {status: 'not_applicable'};
   }
   console.log('Checking human review receipt for PR %d at %s', number, observedPull.head.sha);
   await captureReviewBinding(api, config, observedPull, event);
   const pull = await api.gh(`/repos/${config.repository}/pulls/${number}`);
-  if (pull.state !== 'open' || pull.base?.ref !== 'main' || pull.head.sha !== observedPull.head.sha) {
+  if (pull.state !== 'open' || pull.base?.ref !== observedPull.base.ref || pull.base.repo?.full_name !== config.repository || pull.head.sha !== observedPull.head.sha) {
     return {status: 'not_applicable'};
   }
   console.log('Reading live comments and review bindings for PR %d at %s', number, pull.head.sha);

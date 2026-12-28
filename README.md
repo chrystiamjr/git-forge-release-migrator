@@ -24,6 +24,7 @@ The desktop migration wizard previews eligible release tags from the selected so
 Full documentation is available at **[gfrm.envolvosystems.com.br](https://gfrm.envolvosystems.com.br/)**.
 
 - Development/runtime guide: [dart_cli/README.md](dart_cli/README.md)
+- Send development PRs to `control-room`. See the [release train](docs/engineering/release-train.md).
 - CI and review progress: [pipeline guide](https://gfrm.envolvosystems.com.br/docs/project/ci-and-release)
 
 ## Workspace

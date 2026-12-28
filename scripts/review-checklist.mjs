@@ -90,7 +90,7 @@ export function scenarioStatus(requirement, evidence, assessmentHead) {
 
 function markdownText(value) { return String(value).replace(/[\r\n]+/g, ' ').replace(/<!--/g, '&lt;!--'); }
 
-export function renderChecklist({ head, files, pilotFiles = files, requirements, assessmentHead, evidence = {}, reviewed = false, progress }) {
+export function renderChecklist({ head, files, pilotFiles = files, promotion = false, requirements, assessmentHead, evidence = {}, reviewed = false, progress }) {
   const current = evidence.head === head ? evidence : {};
   const checks = current.checks || {};
   const rows = requiredChecks(files).map((row) => ({ ...row, ...(checks[row.id] || { status: 'pending' }) }));
@@ -113,9 +113,9 @@ export function renderChecklist({ head, files, pilotFiles = files, requirements,
   const pilot = current.desktop_pilot;
   let pilotResult = 'pending (path policy unavailable)';
   try {
-    pilotResult = pilotApplies(pilotFiles) ? pilot?.status || 'pending' : 'waived by path policy';
+    pilotResult = promotion || pilotApplies(pilotFiles) ? pilot?.status || 'pending' : 'waived by path policy';
   } catch { /* A missing pilot policy must not discard other checklist evidence. */ }
-  body.push('', 'Informational desktop retry acceptance (controller start, GUI retry): ' + pilotResult +
+  body.push('', (promotion ? 'Required' : 'Informational') + ' desktop retry acceptance (controller start, GUI retry): ' + pilotResult +
     (pilotResult === 'passed' && pilot?.score ? ' · ' + pilot.score + ' scenarios' : '') +
     (pilot?.url ? ' ([evidence](' + pilot.url + '))' : '') + '.');
   // Full test inventories can exceed GitHub's comment limit. Persist only evidence for listed scenarios.
@@ -129,7 +129,7 @@ export function renderChecklist({ head, files, pilotFiles = files, requirements,
 
 // Workflow publication jobs share a per-PR concurrency group; this read/merge/write must run inside it.
 export async function updateChecklist({ repository, number, head, botLogin, llm, evidence, progress, request = githubRequest }) {
-  await assertReviewCurrent(repository, number, head, request);
+  const pull = await assertReviewCurrent(repository, number, head, request);
   const current = await readChecklist(repository, number, botLogin, request);
   const files = await paginate(`/repos/${repository}/pulls/${number}/files`, request);
   const old = current?.metadata || {};
@@ -138,6 +138,7 @@ export async function updateChecklist({ repository, number, head, botLogin, llm,
   const requirements = mergeRequirements(old.requirements, completed ? llm : null);
   const body = renderChecklist({
     head, files: files.map((file) => file.filename),
+    promotion: pull.base?.ref === 'main',
     pilotFiles: files.flatMap(file => file.previous_filename ? [file.filename, file.previous_filename] : [file.filename]), requirements,
     assessmentHead: completed ? head : sameHead ? old.assessment_head : null,
     reviewed: Boolean(completed || (sameHead && old.reviewed)),

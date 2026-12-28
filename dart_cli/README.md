@@ -288,7 +288,7 @@ CI/release is Dart-only and runs format/analyze/test gates.
 
 - `quality-checks.yml` runs automatically on `pull_request`
 - `release.yml` runs automatically on `push` to `main`
-- there is no manual `workflow_dispatch` path for these pipelines
+- [Promote Control Room](../docs/engineering/release-train.md) batches changes weekly or on manual dispatch before publication on `main`
 
 Release archive names:
 
