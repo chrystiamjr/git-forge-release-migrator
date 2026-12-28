@@ -13,7 +13,9 @@ title: CI and Release
 
 Local validation does not conclude a ticket. Delivery stops in Review with the PR and its acceptance evidence until the maintainer reviews the current head and merges manually. In solo mode, a human `/reviewed` comment lets automation record the current head SHA in a persistent check; `/reviewed <sha>` explicitly selects the revision; bot approval is auxiliary. A new head requires a new review. Other comments, label changes and description edits do not invalidate an unchanged head.
 
-Post `/reviewed` after a GitHub Actions check starts for this PR and commit. If no matching check is available, use `/reviewed <full-current-head-sha>` after reviewing that revision.
+For branches in this repository, post `/reviewed` after a GitHub Actions check starts for the current commit. The latest branch update must predate the comment, even if a force push restores an earlier commit.
+
+For PRs from forks, use `/reviewed <full-current-head-sha>` after reviewing that revision. Use the same command if GitHub cannot confirm the check or branch activity.
 
 Quality Checks compares production coverage with an isolated fixed-base measurement, builds changed EN/PT-BR docs before merge, and runs separate canonical GUI golden comparisons. The aggregate `ticket-validation` check requires core and visual success. Reports and image diagnostics are retained as CI artifacts; proposed baseline updates need human review.
 

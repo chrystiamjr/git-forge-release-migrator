@@ -39,6 +39,7 @@ export async function captureReviewBinding(api, config, pull, event) {
   const source = event.comment;
   if (event.action !== 'created' || !event.issue?.pull_request || source?.body?.trim() !== '/reviewed') return;
   if (!Number.isSafeInteger(source.id) || source.id < 1) return;
+  if (pull.head.repo?.full_name !== config.repository || !pull.head.ref) return;
   const comment = await api.gh(`/repos/${config.repository}/issues/comments/${source.id}`);
   if (comment.id !== source.id || comment.issue_url !== `https://api.github.com/repos/${config.repository}/issues/${pull.number}`) return;
   if (comment.body?.trim() !== '/reviewed' || comment.created_at !== source.created_at || comment.updated_at !== source.updated_at) return;
@@ -55,8 +56,14 @@ export async function captureReviewBinding(api, config, pull, event) {
   const revision = await api.gh(`/repos/${config.repository}/commits/${pull.head.sha}`);
   const committedAt = Date.parse(revision.commit?.committer?.date);
   if (revision.sha !== pull.head.sha || !Number.isFinite(committedAt) || committedAt > reviewedAt + COMMIT_CLOCK_SKEW_MS) return;
+  // A force push can restore a SHA whose commit and checks both predate the review.
+  const ref = `refs/heads/${pull.head.ref}`;
+  const [latest] = await api.gh(`/repos/${config.repository}/activity?ref=${encodeURIComponent(ref)}&direction=desc&per_page=1`);
+  const pushedAt = Date.parse(latest?.timestamp);
+  if (latest?.ref !== ref || latest.after !== pull.head.sha || !Number.isFinite(pushedAt) || pushedAt >= reviewedAt) return;
   const fresh = await api.gh(`/repos/${config.repository}/pulls/${pull.number}`);
   if (fresh.state !== 'open' || fresh.merged || fresh.head.sha !== pull.head.sha) return;
+  if (fresh.head.ref !== pull.head.ref || fresh.head.repo?.full_name !== config.repository) return;
   if (fresh.base?.repo?.full_name !== config.repository || fresh.base.ref !== 'main') return;
   const binding = { comment_id: comment.id, comment_created_at: comment.created_at, head_sha: pull.head.sha, recorded_at: new Date().toISOString() };
   await api.gh(`/repos/${config.repository}/check-runs`, 'POST', {
