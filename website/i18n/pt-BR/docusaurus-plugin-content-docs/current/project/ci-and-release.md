@@ -30,7 +30,9 @@ merge na branch padrão. Se o status não puder ser atualizado, consulte o estad
 
 ## Gates de entrega de tickets
 
-Validação local não conclui o ticket. A entrega para em Review com o PR e suas evidências de aceite até o mantenedor revisar o head atual e realizar merge manual. No modo solo, um comentário humano `/reviewed` permite à automação registrar o SHA do head atual em um check persistente; `/reviewed <sha>` seleciona a revisão explicitamente; aprovação do bot é auxiliar. Um novo head invalida ambos os modos de revisão; captura automática atrasada fica pendente até novo comentário ou SHA explícito.
+Validação local não conclui o ticket. A entrega para em Review com o PR e suas evidências de aceite até o mantenedor revisar o head atual e realizar merge manual. No modo solo, um comentário humano `/reviewed` permite à automação registrar o SHA do head atual em um check persistente; `/reviewed <sha>` seleciona a revisão explicitamente; aprovação do bot é auxiliar. Um novo head exige nova revisão. Outros comentários e alterações nas etiquetas ou na descrição do PR não invalidam a revisão do mesmo head.
+
+Publique `/reviewed` depois que um check do GitHub Actions começar para esse PR e commit. Se não houver um check correspondente, use `/reviewed <sha-completo-do-head-atual>` após revisar essa versão.
 
 Quality Checks compara cobertura de produção com uma medição isolada do commit-base, compila docs EN/PT-BR alteradas antes do merge e executa comparação de goldens da GUI no ambiente canônico. O check agregado `ticket-validation` exige sucesso de core e visual. Relatórios e imagens ficam em artefatos do CI; alterações de baseline precisam de revisão humana.
 

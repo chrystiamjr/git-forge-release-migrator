@@ -2,13 +2,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { githubList } from './ticket-pr-api.mjs';
 import { activeHumanDecision } from './ticket-pr-policy.mjs';
 
+const COMMIT_CLOCK_SKEW_MS = 2000;
 const recordPrefix = (config, pull) => `gfrm-review-binding:${config.repository}:${pull.number}:`;
 
-export async function readReviewBindings(api, config, pull) {
+async function readHeadChecks(api, config, pull) {
   const runs = await githubList(api, `/repos/${config.repository}/commits/${pull.head.sha}/check-runs?filter=all`);
+  return runs.filter((run) => run.app?.slug === 'github-actions' && run.head_sha === pull.head.sha);
+}
+
+function reviewBindings(runs, config, pull) {
   const bindings = [];
   for (const run of runs) {
-    if (run.app?.slug !== 'github-actions' || run.status !== 'completed' || run.conclusion !== 'success' || run.head_sha !== pull.head.sha) continue;
+    if (run.status !== 'completed' || run.conclusion !== 'success') continue;
     if (!run.external_id?.startsWith(recordPrefix(config, pull))) continue;
     let binding;
     try { binding = JSON.parse(run.output?.summary); } catch { continue; }
@@ -19,6 +24,10 @@ export async function readReviewBindings(api, config, pull) {
     bindings.push(binding);
   }
   return bindings;
+}
+
+export async function readReviewBindings(api, config, pull) {
+  return reviewBindings(await readHeadChecks(api, config, pull), config, pull);
 }
 
 export async function readHumanDecision(api, config, pull, comments) {
@@ -35,12 +44,20 @@ export async function captureReviewBinding(api, config, pull, event) {
   if (comment.body?.trim() !== '/reviewed' || comment.created_at !== source.created_at || comment.updated_at !== source.updated_at) return;
   // This only validates the human identity; it never writes a human command.
   if (!activeHumanDecision([{ ...comment, body: `/reviewed ${pull.head.sha}` }], pull.head.sha, config.humanReviewers)) return;
-  if ((await readReviewBindings(api, config, pull)).some((binding) => binding.comment_id === comment.id)) return;
+  const reviewedAt = Date.parse(comment.created_at);
+  if (!Number.isFinite(reviewedAt)) return;
+  const checks = await readHeadChecks(api, config, pull);
+  if (reviewBindings(checks, config, pull).some((binding) => binding.comment_id === comment.id)) return;
+  // An older commit can be pushed after the comment. Require prior GitHub evidence for this PR and SHA.
+  const seenBeforeReview = checks.some((run) => Date.parse(run.started_at) < reviewedAt &&
+    run.pull_requests?.some((pr) => pr.number === pull.number && pr.head?.sha === pull.head.sha));
+  if (!seenBeforeReview) return;
+  const revision = await api.gh(`/repos/${config.repository}/commits/${pull.head.sha}`);
+  const committedAt = Date.parse(revision.commit?.committer?.date);
+  if (revision.sha !== pull.head.sha || !Number.isFinite(committedAt) || committedAt > reviewedAt + COMMIT_CLOCK_SKEW_MS) return;
   const fresh = await api.gh(`/repos/${config.repository}/pulls/${pull.number}`);
-  // A delayed event must not silently approve a push or other PR change after the comment.
   if (fresh.state !== 'open' || fresh.merged || fresh.head.sha !== pull.head.sha) return;
   if (fresh.base?.repo?.full_name !== config.repository || fresh.base.ref !== 'main') return;
-  if (!Number.isFinite(Date.parse(fresh.updated_at)) || !(Date.parse(fresh.updated_at) <= Date.parse(comment.created_at))) return;
   const binding = { comment_id: comment.id, comment_created_at: comment.created_at, head_sha: pull.head.sha, recorded_at: new Date().toISOString() };
   await api.gh(`/repos/${config.repository}/check-runs`, 'POST', {
     name: `human-review-record-${comment.id}`, head_sha: pull.head.sha,
