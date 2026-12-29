@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 concurrency:
   group: promote-control-room
   cancel-in-progress: false
@@ -27,4 +28,5 @@ jobs:
       - name: Open or refresh the promotion PR using trusted main tooling
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          PR_EDIT_TOKEN: ${{ github.token }}
         run: node scripts/promote-control-room.mjs

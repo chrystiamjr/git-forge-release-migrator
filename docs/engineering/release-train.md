@@ -15,8 +15,9 @@ independent. Neither automatically merges a PR.
    for automation. Keep `main` as the default branch for schedules and trusted reviews.
 3. Verify the existing `GH_TOKEN` can write repository contents (including workflow changes) and PRs,
    and that the identity can open PRs that trigger normal CI. The promotion job checks out `main`.
-   Its only write step advances a ref without force and creates or updates the PR. Do not substitute
-   the workflow token or grant branch-protection bypass to the promotion job.
+   Use the existing credential to advance the ref without force and open the PR. Only changed titles
+   or descriptions use the workflow token so metadata edits do not restart Quality Checks.
+   Do not grant branch-protection bypass to the promotion job.
 4. Open a small docs PR to `control-room`. Confirm the head-bound review and checks, merge it,
    then run **Actions → Promote Control Room → Run workflow** on `main`. Inspect the resulting
    checks and release projection. A docs-only promotion should produce no new tag.

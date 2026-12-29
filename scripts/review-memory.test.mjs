@@ -408,6 +408,27 @@ test('visual success cannot certify an old merge base or a missing revision repo
   }
 });
 
+test('promotion acceptance requires evidence for the current head even on docs-only changes', () => {
+  const input = { head, files: ['docs/guide.md'], requirements: [], promotion: true };
+  const desktop_pilot = { status: 'passed', score: '2/2' };
+  assert.match(renderChecklist({ ...input, evidence: { head: base, desktop_pilot } }),
+    /Required desktop retry acceptance .*: pending/);
+  assert.match(renderChecklist({ ...input, evidence: { head, desktop_pilot } }),
+    /Required desktop retry acceptance .*: passed · 2\/2 scenarios/);
+});
+
+test('the live PR base makes desktop acceptance mandatory only on main for unrelated files', async () => {
+  const { state, request } = fixture();
+  const input = { repository: 'o/r', number: 1, head, botLogin: 'review[bot]', request };
+  state.pull.base.ref = 'control-room';
+  await updateChecklist(input);
+  assert.match(state.issues[0].body, /Informational desktop retry acceptance .*: waived by path policy/);
+  state.pull.base.ref = 'main';
+  await updateChecklist(input);
+  assert.equal(state.issues.length, 1);
+  assert.match(state.issues[0].body, /Required desktop retry acceptance .*: pending/);
+});
+
 test('checklist shows desktop evidence for renamed pilot paths and waives unrelated changes', async () => {
   const f = fixture();
   let files = [{ filename: 'docs/moved.md', previous_filename: 'gui/lib/old.dart' }];

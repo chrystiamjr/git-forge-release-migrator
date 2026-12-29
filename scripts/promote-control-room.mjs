@@ -2,13 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { plan } from './release-train.mjs';
 
-const cli = (...args) => execFileSync('gh', args, { encoding: 'utf8' }).trim();
+const cli = token => (...args) => execFileSync('gh', args, {
+  encoding: 'utf8', env: { ...process.env, GH_TOKEN: token },
+}).trim();
 const branch = 'release/control-room';
 
-export async function promote(repo, event, gh = cli) {
+export async function promote(repo, event, gh, edit) {
   const prefix = 'repos/' + repo;
   const open = JSON.parse(gh('pr', 'list', '--repo', repo, '--state', 'open', '--base', 'main',
-    '--head', branch, '--json', 'number,isCrossRepository')).filter(pr => !pr.isCrossRepository);
+    '--head', branch, '--json', 'number,isCrossRepository,title,body')).filter(pr => !pr.isCrossRepository);
   if (open.length > 1) throw new Error('Multiple promotion PRs');
   if (event === 'push' && !open.length) return 'Waiting for scheduled or manual promotion';
   const batch = await plan('origin/main', 'origin/control-room');
@@ -31,10 +33,17 @@ export async function promote(repo, event, gh = cli) {
     '## Additional Notes', 'Use a merge commit after human review. Do not squash or rebase.'].join('\n\n');
   const path = prefix + '/pulls';
   const fields = ['-f', 'title=' + title, '-f', 'body=' + body, '--jq', '.html_url'];
-  if (open.length) return gh('api', '--method', 'PATCH', path + '/' + open[0].number, ...fields);
+  if (open.length) {
+    const [pr] = open;
+    if (pr.title === title && pr.body === body) return 'Promotion PR already current';
+    // Use the workflow token only for metadata so edited cannot cancel the synchronize run.
+    return edit('api', '--method', 'PATCH', path + '/' + pr.number, ...fields);
+  }
   return gh('api', '--method', 'POST', path, '-f', 'head=' + branch, '-f', 'base=main', ...fields);
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  console.log(await promote(process.env.GITHUB_REPOSITORY, process.env.GITHUB_EVENT_NAME));
+  const { GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GH_TOKEN, PR_EDIT_TOKEN } = process.env;
+  if (!GH_TOKEN || !PR_EDIT_TOKEN) throw new Error('Missing promotion credentials');
+  console.log(await promote(GITHUB_REPOSITORY, GITHUB_EVENT_NAME, cli(GH_TOKEN), cli(PR_EDIT_TOKEN)));
 }
