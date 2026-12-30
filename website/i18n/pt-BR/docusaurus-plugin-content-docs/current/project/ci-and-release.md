@@ -3,6 +3,18 @@ sidebar_position: 3
 title: CI e Release
 ---
 
+## Fluxo de releases
+
+Abra os PRs de desenvolvimento para `control-room`. Cada PR passa pelas verificações principais, testes
+visuais e revisão humana. O cenário de nova tentativa no desktop é informativo quando selecionado.
+Os merges de integração acumulam mudanças sem publicar versões.
+
+Às sextas-feiras às 16h de Brasília ou por execução manual, **Promote Control Room** abre um único PR
+de `release/control-room` para `main` com os commits pendentes. Novos merges atualizam o PR aberto.
+Revise o novo commit. A aceitação do desktop é obrigatória nessa etapa. Use um commit de merge.
+Após o merge, o semantic-release calcula a versão e atualiza o changelog, a tag e os artefatos quando aplicável.
+Mudanças apenas em documentação e CI não geram uma nova versão.
+
 ## Pipelines principais
 
 - `.github/workflows/quality-checks.yml` roda em `pull_request`

@@ -14,6 +14,9 @@ High-signal context for coding agents working in this repository.
 
 Before ticket implementation, read `docs/engineering/ticket-delivery.md` and `docs/engineering/testing-playbook.md`. Run `yarn verify:ticket` with a fixed base SHA before PR handoff. Local tests or bot approval never close a ticket: stop in Review, link the PR, and await human review plus manual merge. Linear tracks planning and dependency readiness. CI and human review use GitHub evidence independently of tracker links or state.
 
+Development PRs target `control-room`. Only the internal `release/control-room` snapshot targets `main`.
+Use a merge commit for promotions. See [release train](docs/engineering/release-train.md).
+
 ## Decision Index
 
 - Changing CLI behavior or outputs: read `Product Contract` and `Critical Invariants`.

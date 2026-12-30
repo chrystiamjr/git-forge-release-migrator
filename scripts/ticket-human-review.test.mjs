@@ -213,3 +213,17 @@ test('a temporarily unlisted receipt is read back before publishing the current 
   assert.equal(f.writes.filter(row => row.name.startsWith('human-review-record-')).length, 1);
   assert.equal(f.runs.find(row => row.name === 'human-review').conclusion, 'success');
 });
+
+test('control-room records human review with the same head binding as main', async () => {
+  const f = fixture();
+  f.pull.base.ref = 'control-room';
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'reviewed');
+  assert.equal(f.runs[0].head_sha, head);
+});
+
+test('unrelated base branches cannot publish delivery checks', async () => {
+  const f = fixture();
+  f.pull.base.ref = 'other';
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'not_applicable');
+  assert.deepEqual(f.writes, []);
+});

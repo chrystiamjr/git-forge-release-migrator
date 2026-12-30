@@ -19,7 +19,7 @@ approvals are separate. Only the maintainer can approve or merge.
 ## Deployment
 
 Ticket Delivery runs trusted default-branch code on PR issue comments and completed pull-request Quality Checks runs.
-It publishes only the human-review check for the current main-targeting PR head. A run without an associated PR
+It publishes only the human-review check for the current PR head targeting `control-room` or `main`. A run without an associated PR
 does not create a decision. A maintainer comment can still initiate verification.
 Branch protection and rulesets are configured separately by repository owners. The delivery checks are
 `test`, `ticket-validation` and `human-review`, alongside the repository's conversation and approval rules.

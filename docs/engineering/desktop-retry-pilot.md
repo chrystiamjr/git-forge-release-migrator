@@ -46,7 +46,7 @@ and `--matrix` exit nonzero. Real-forge smoke is a separate operation.
 
 The [policy](../../.github/desktop-e2e.json) declares the runner, affected paths,
 command and expected evidence. Quality Checks runs it on macOS at the PR head, cancels
-superseded runs and retains artifacts for 14 days. The pilot is informational. Build time
+superseded runs and retains artifacts for 14 days. The pilot is informational on integration PRs and required on promotions to `main`. Build time
 covers the Flutter command through its built-app message. Journey time starts at the native
 test handshake and includes teardown. GitHub Actions records job queue and attempt times.
 

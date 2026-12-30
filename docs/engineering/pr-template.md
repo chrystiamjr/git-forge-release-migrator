@@ -1,6 +1,6 @@
 # Pull Request Template
 
-Use this structure for every PR opened against `main`.
+Use this structure for development PRs to `control-room` and [promotion PRs](release-train.md) to `main`.
 
 ```markdown
 ## Summary

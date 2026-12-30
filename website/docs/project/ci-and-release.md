@@ -3,6 +3,17 @@ sidebar_position: 3
 title: CI and Release
 ---
 
+## Release train
+
+Open development PRs against `control-room`. Each PR runs core checks, visual tests and human review.
+The desktop retry scenario is informational when selected. Integration merges accumulate without publishing.
+
+On Fridays at 19:00 UTC or on manual dispatch, **Promote Control Room** opens one
+`release/control-room` → `main` PR for pending commits. New integration merges refresh an open PR.
+Review the latest head again. Desktop acceptance is mandatory here. Use a merge commit.
+After merge, semantic-release decides the version and updates the changelog, tag and assets when applicable.
+Documentation and CI changes alone do not trigger a version bump.
+
 ## Main pipelines
 
 - `.github/workflows/quality-checks.yml` runs on `pull_request`

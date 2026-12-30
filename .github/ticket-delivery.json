@@ -1,6 +1,7 @@
 {
   "version": 1,
   "repository": "chrystiamjr/git-forge-release-migrator",
+  "targetBranches": ["control-room", "main"],
   "humanReviewers": [
     "chrystiamjr"
   ]

@@ -64,7 +64,7 @@ export async function captureReviewBinding(api, config, pull, event) {
   const fresh = await api.gh(`/repos/${config.repository}/pulls/${pull.number}`);
   if (fresh.state !== 'open' || fresh.merged || fresh.head.sha !== pull.head.sha) return;
   if (fresh.head.ref !== pull.head.ref || fresh.head.repo?.full_name !== config.repository) return;
-  if (fresh.base?.repo?.full_name !== config.repository || fresh.base.ref !== 'main') return;
+  if (fresh.base?.repo?.full_name !== config.repository || fresh.base.ref !== pull.base.ref || !config.targetBranches.includes(fresh.base.ref)) return;
   const binding = { comment_id: comment.id, comment_created_at: comment.created_at, head_sha: pull.head.sha, recorded_at: new Date().toISOString() };
   await api.gh(`/repos/${config.repository}/check-runs`, 'POST', {
     name: `human-review-record-${comment.id}`, head_sha: pull.head.sha,

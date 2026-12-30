@@ -124,7 +124,7 @@ divergences. The denominator counts applicable planned scenarios once. Missing p
 A verified mismatch fails the scenario. Code coverage is reported by ticket validation separately.
 The PR evidence comment links the run-attempt artifact, tested head, score and open limits. After
 extracting the Actions artifact, open `index.html` inside the evidence directory. The job is
-informational during adoption. Human approval and manual merge retain their existing gates.
+informational on integration PRs and required on promotions to `main`. Human approval and manual merge retain their existing gates.
 
 
 ## Reviewing a canonical runner migration
