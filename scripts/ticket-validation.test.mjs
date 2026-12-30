@@ -69,7 +69,7 @@ test('SDK invocation strips inherited Git context without mutating process envir
 });
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, symlinkSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -82,4 +82,26 @@ test('runner executes through symlink paths and invalid CLI returns nonzero', ()
     assert.equal(result.status, 1);
     assert.match(result.stderr, /Ticket validation failed/);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('ticket-validation reports every unsuccessful required job and ignores optional desktop results', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8');
+  const job = workflow.replaceAll('\r\n', '\n').split('\n  ticket-validation:')[1];
+  const script = job?.match(/\n        run: \|\n((?:          .*\n|\n)+)/)?.[1];
+  assert.ok(script, 'Expected an inline ticket-validation script');
+  for (const [BASE, CORE_RESULT, VISUAL_RESULT, DESKTOP_RESULT, errors] of [
+    ['control-room', 'success', 'success', 'failure', []],
+    ['control-room', 'failure', 'success', 'success', ['test: failure']],
+    ['control-room', 'success', 'skipped', 'cancelled', ['gui-visual: skipped']],
+    ['main', 'success', 'success', 'success', []],
+    ['main', 'success', 'success', 'skipped', ['desktop-pilot: skipped']],
+    ['main', 'skipped', 'failure', 'cancelled', ['test: skipped', 'gui-visual: failure', 'desktop-pilot: cancelled']],
+  ]) {
+    const result = spawnSync('bash', ['-eo', 'pipefail', '-c', script], {
+      encoding: 'utf8', env: { ...process.env, BASE, CORE_RESULT, VISUAL_RESULT, DESKTOP_RESULT },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, errors.length ? 1 : 0, result.stderr);
+    assert.deepEqual(result.stdout.trim().split('\n').filter(Boolean), errors.map(error => '::error::' + error));
+  }
 });
