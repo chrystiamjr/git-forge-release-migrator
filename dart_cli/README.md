@@ -12,7 +12,7 @@ The desktop tag preview shares the migration engine’s release selection and in
 
 - Flutter SDK `3.41.0` pinned via `.fvmrc` (ships Dart `3.11.0`)
 - `fvm` available for SDK management (`brew install fvm` or see [fvm.app](https://fvm.app/))
-- Node.js `22.14.0` pinned via `.nvmrc` (used by semantic-release and yarn tooling)
+- Node.js `24.24.0` pinned via `.nvmrc` (used by semantic-release and yarn tooling)
 - `yarn` available for the preferred local workflow
 
 ## Quick Start
@@ -235,7 +235,7 @@ docker buildx build --platform linux/amd64,linux/arm64 -t gfrm . --push
 
 ## Dev Container / GitHub Codespaces
 
-Installs Flutter 3.41.0, fvm, Node 22.14.0, and all project dependencies automatically.
+Installs Flutter 3.41.0, fvm, Node 24.24.0, and all project dependencies automatically.
 No manual environment setup required. Works in VS Code and GitHub Codespaces.
 
 **VS Code:**

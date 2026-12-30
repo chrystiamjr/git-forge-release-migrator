@@ -38,7 +38,7 @@ The runner invokes existing checks, captures redacted logs and writes versioned 
 | Every implementation | `yarn lint:dart`, `yarn test:dart`, `yarn coverage:dart`, diff whitespace and offline secret patterns |
 | GUI/shared runtime | `yarn lint:flutter`, `yarn coverage:flutter` (unit/widget suite plus coverage) |
 | Visible GUI | Maintained golden comparison (`yarn test:flutter:visual`); overflow/scroll tests; human inspection of diffs |
-| Website/public docs | Translation parity and `yarn docs:build` EN/PT-BR; `yarn test:website` for React changes |
+| Website/public docs | Translation parity and `yarn docs:build` EN/PT-BR. Run `yarn test:website` for site code, tests, TypeScript or Vitest config, Node version and dependency changes. |
 | Process/tooling | `yarn test:process`; mocked API and event behavior |
 | Platform runners | Required matching native acceptance evidence |
 | Provider adapters | Required matching live-forge acceptance evidence, separate from fake integration |

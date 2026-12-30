@@ -2,6 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { classifyChanges, coverageResult, evaluateEvidence, inspectSecrets, readCoverage, redactLog } from './ticket-validation.mjs';
 import { parseOptions } from './run-ticket-checks.mjs';
+import { requiredChecks } from './review-checklist.mjs';
+
+test('website validation and review include toolchain updates but skip tests for docs-only changes', () => {
+  for (const path of ['.nvmrc', 'package.json', 'yarn.lock', 'website/package.json', 'website/tsconfig.json',
+    'website/vitest.config.mts', 'website/src/theme/Root.tsx', 'website/test/setup.ts']) {
+    const scope = classifyChanges([path]);
+    assert.ok(scope.docs && scope.websiteTests, path);
+    assert.ok(requiredChecks([path]).some(check => check.id === 'website-tests'), path);
+  }
+  const docs = classifyChanges(['website/docs/intro.md']);
+  assert.ok(docs.docs && !docs.websiteTests);
+});
 
 test('scope includes shared runtime consumers and native/live boundaries', () => {
   assert.equal(classifyChanges(['dart_cli/lib/src/application/run_service.dart']).gui, true);

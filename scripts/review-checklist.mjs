@@ -52,7 +52,7 @@ export function requiredChecks(files) {
   ];
   if (scope.gui) rows.push(['gui-lint', 'Flutter formatting and analysis'], ['gui-coverage', 'Flutter tests and coverage']);
   if (scope.docs) rows.push(['docs-build', 'EN/PT-BR documentation build']);
-  if (files.some((path) => path.startsWith('website/src/'))) rows.push(['website-tests', 'Website tests']);
+  if (scope.websiteTests) rows.push(['website-tests', 'Website tests']);
   if (scope.native) rows.push(['native-acceptance', 'Native platform acceptance (separate evidence)']);
   if (scope.live) rows.push(['live-acceptance', 'Live-forge acceptance (separate evidence)']);
   return rows.map(([id, description]) => ({ id, description }));
