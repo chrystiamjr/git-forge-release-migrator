@@ -3,14 +3,14 @@ run-name: 'PR review #${{ github.event.pull_request.number }}'
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, closed]
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, closed]
 
 permissions:
   contents: read
 
 jobs:
   checklist:
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     concurrency:
       group: review-publish-${{ github.repository }}-${{ github.event.pull_request.number }}
@@ -39,7 +39,7 @@ jobs:
         run: node scripts/review-event.mjs checklist
 
   cancel:
-    if: github.event.action == 'closed'
+    if: github.event.action == 'closed' || github.event.action == 'converted_to_draft'
     runs-on: ubuntu-latest
     permissions:
       contents: read

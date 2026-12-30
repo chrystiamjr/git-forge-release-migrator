@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { collectReviewEvidence } from './review-evidence.mjs';
 import { renderChecklist } from './review-checklist.mjs';
 
+import { readContract } from './e2e/contract.mjs';
+
 const head = 'a'.repeat(40);
 const eventBase = 'b'.repeat(40);
 const testedBase = 'c'.repeat(40);
 const merge = 'd'.repeat(40);
 
 function fixture({ liveBase = testedBase, reportBase = testedBase, attempt = 1, parents = [testedBase, head],
-  ref = 'main', visualConclusion = 'success' } = {}) {
-  const run = { id: 123, run_attempt: 1, head_sha: head, status: 'completed', pull_requests: [{ number: 1 }] };
+  ref = 'main', visualConclusion = 'success', pilotJob } = {}) {
+  const run = { id: 123, run_attempt: 1, head_sha: head, html_url: 'https://github.com/o/r/actions/runs/123', status: 'completed', pull_requests: [{ number: 1 }] };
   const report = {
     schema_version: 1, head_sha: merge, pr_head_sha: head, pr_base_sha: reportBase, base_sha: reportBase,
     ci_run_id: 123, ci_run_attempt: attempt, checks: [{ name: 'dart-tests', status: 'passed' }],
@@ -20,7 +22,7 @@ function fixture({ liveBase = testedBase, reportBase = testedBase, attempt = 1, 
     if (path.endsWith('/pulls/1')) return { state: 'open', head: { sha: head }, base: { ref, sha: eventBase } };
     if (path.includes('/git/ref/heads/')) return { object: { type: 'commit', sha: liveBase } };
     if (path.includes('/git/commits/')) return { parents: parents.map((sha) => ({ sha })) };
-    if (path.includes('/jobs?')) return { jobs: [{ name: 'gui-visual', conclusion: visualConclusion }] };
+    if (path.includes('/jobs?')) return { jobs: [{ name: 'gui-visual', conclusion: visualConclusion }, ...(pilotJob ? [pilotJob] : [])] };
     if (path.includes('/workflows/')) return { workflow_runs: [run] };
     throw new Error(`Unexpected request: ${path}`);
   };
@@ -109,5 +111,31 @@ test('unresolved target refs retain a reason and actual visual failures without 
       assert.match(body, /Target branch ref could not be resolved/);
       assert.doesNotMatch(body, /\[x\]/);
     }
+  }
+});
+
+test('desktop pilot evidence binds archive, job outcome, score and link to the selected attempt', async () => {
+  const {contract, tier} = readContract();
+  const cases = contract.scenarios.map(s => ({id: s.id, status: 'passed', observed: s.expected_outcome}));
+  const paths = ['index.html', 'divergence.json', 'contract.json', 'journeys.json', ...contract.scenarios.flatMap(s =>
+    ['report.json', ...s.required_artifacts].map(file => 'scenarios/' + s.id + '/' + file))];
+  const report = {schema_version: 1, ticket: contract.ticket, journey: contract.journey, tier, head_sha: head,
+    dirty: false, ci_run_id: '123', ci_run_attempt: '1', status: 'passed', cases};
+  const jobUrl = 'https://github.com/o/r/actions/runs/123/job/55';
+  const artifactUrl = 'https://github.com/o/r/actions/runs/123/artifacts/77';
+  for (const [conclusion, archive, expected] of [
+    ['success', {report, paths, id: 77}, {status: 'passed', score: '2/2', url: artifactUrl}],
+    ['failure', {report, paths, id: 77}, {status: 'pending', url: artifactUrl}],
+    ['success', null, {status: 'pending', url: jobUrl}],
+    ['success', {report: {...report, ci_run_attempt: '2'}, paths, id: 77}, {status: 'pending', url: artifactUrl}],
+  ]) {
+    const f = fixture({pilotJob: {name: 'desktop-pilot', conclusion, html_url: jobUrl}});
+    const calls = [];
+    const evidence = await collectReviewEvidence('o/r', 1, head, f.request, async () => f.report, async (...args) => {
+      calls.push(args);
+      return archive;
+    });
+    assert.deepEqual(calls, [['o/r', 123, f.request, 'desktop-pilot-1', 'acceptance.json']]);
+    assert.deepEqual(evidence.desktop_pilot, expected);
   }
 });

@@ -2,6 +2,11 @@
 
 Dart runtime package for `git-forge-release-migrator`.
 Shared by CLI entrypoints and the desktop GUI workspace in `../gui`.
+Desktop Retry Failed Tags reuses the typed resume path; see the [resume guide](https://gfrm.envolvosystems.com.br/docs/guides/resume-and-retry).
+
+Preflight and tag creation share the resolved commit within a single run. A new run resolves missing tags again.
+
+The desktop tag preview shares the migration engine’s release selection and inclusive range filter.
 
 ## Requirements
 
@@ -283,7 +288,7 @@ CI/release is Dart-only and runs format/analyze/test gates.
 
 - `quality-checks.yml` runs automatically on `pull_request`
 - `release.yml` runs automatically on `push` to `main`
-- there is no manual `workflow_dispatch` path for these pipelines
+- [Promote Control Room](../docs/engineering/release-train.md) batches changes weekly or on manual dispatch before publication on `main`
 
 Release archive names:
 

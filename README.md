@@ -15,11 +15,16 @@
 `gfrm` is a resilient cross-forge CLI that migrates **tags, releases, notes, and assets** across GitHub, GitLab, and
 Bitbucket with idempotent retries.
 
+Tag creation uses the commit verified during that run. See [resume and retry](https://gfrm.envolvosystems.com.br/docs/guides/resume-and-retry#missing-target-history).
+
+The desktop migration wizard previews eligible release tags from the selected source. See the [desktop guide](https://gfrm.envolvosystems.com.br/docs/configuration/runtime-events#desktop-release-tag-preview).
+
 ## Documentation
 
 Full documentation is available at **[gfrm.envolvosystems.com.br](https://gfrm.envolvosystems.com.br/)**.
 
 - Development/runtime guide: [dart_cli/README.md](dart_cli/README.md)
+- Send development PRs to `control-room`. See the [release train](docs/engineering/release-train.md).
 - CI and review progress: [pipeline guide](https://gfrm.envolvosystems.com.br/docs/project/ci-and-release)
 
 ## Workspace
@@ -28,6 +33,7 @@ Full documentation is available at **[gfrm.envolvosystems.com.br](https://gfrm.e
 - `gui/` holds the Flutter desktop app foundation for macOS, Windows, and Linux.
 
 Run Progress and Results observe typed runtime state, including final outcomes, artifact paths, and retry guidance.
+Results offers [Retry Failed Tags](https://gfrm.envolvosystems.com.br/docs/guides/resume-and-retry) for retryable runs with preserved context and retry files.
 See [runtime events](https://gfrm.envolvosystems.com.br/docs/configuration/runtime-events).
 
 GUI quick start:

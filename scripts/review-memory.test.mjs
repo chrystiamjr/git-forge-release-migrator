@@ -78,7 +78,7 @@ test('history paginates threads and replies, validates bot authorship, and retai
 });
 
 function fixture() {
-  const state = { pull: { state: 'open', head: { sha: head }, base: { sha: base } }, issues: [], comments: [], reviews: [], writes: [], closeAfter: Infinity };
+  const state = { pull: { state: 'open', draft: false, head: { sha: head }, base: { sha: base } }, issues: [], comments: [], reviews: [], writes: [], closeAfter: Infinity };
   const request = async (path, options = {}) => {
     const clean = path.split('?')[0];
     if (!options.method || options.method === 'GET') {
@@ -406,4 +406,69 @@ test('visual success cannot certify an old merge base or a missing revision repo
     const evidence = evidenceFromRun({ id: 1, run_attempt: 1 }, [{ name: 'gui-visual', conclusion: 'success' }], report, head, base);
     assert.equal(evidence.checks['gui-goldens'].status, 'pending');
   }
+});
+
+test('promotion acceptance requires evidence for the current head even on docs-only changes', () => {
+  const input = { head, files: ['docs/guide.md'], requirements: [], promotion: true };
+  const desktop_pilot = { status: 'passed', score: '2/2' };
+  assert.match(renderChecklist({ ...input, evidence: { head: base, desktop_pilot } }),
+    /Required desktop retry acceptance .*: pending/);
+  assert.match(renderChecklist({ ...input, evidence: { head, desktop_pilot } }),
+    /Required desktop retry acceptance .*: passed · 2\/2 scenarios/);
+});
+
+test('the live PR base makes desktop acceptance mandatory only on main for unrelated files', async () => {
+  const { state, request } = fixture();
+  const input = { repository: 'o/r', number: 1, head, botLogin: 'review[bot]', request };
+  state.pull.base.ref = 'control-room';
+  await updateChecklist(input);
+  assert.match(state.issues[0].body, /Informational desktop retry acceptance .*: waived by path policy/);
+  state.pull.base.ref = 'main';
+  await updateChecklist(input);
+  assert.equal(state.issues.length, 1);
+  assert.match(state.issues[0].body, /Required desktop retry acceptance .*: pending/);
+});
+
+test('checklist shows desktop evidence for renamed pilot paths and waives unrelated changes', async () => {
+  const f = fixture();
+  let files = [{ filename: 'docs/moved.md', previous_filename: 'gui/lib/old.dart' }];
+  const request = (path, options) => path.split('?')[0].endsWith('/files') ? files : f.request(path, options);
+  const input = {repository: 'o/r', number: 1, head, botLogin: 'review[bot]', request};
+  const link = 'https://github.com/o/r/actions/runs/123/artifacts/77';
+  await updateChecklist({...input, evidence: {head}});
+  assert.match(f.state.issues[0].body, /GUI retry\): pending/);
+  await updateChecklist({...input, evidence: {head, desktop_pilot: {status: 'passed', score: '2\/2', url: link}}});
+  assert(f.state.issues[0].body.includes('passed · 2/2 scenarios ([evidence](' + link + '))'));
+  files = [{filename: 'docs/unrelated.md'}];
+  await updateChecklist({...input, evidence: {head}});
+  assert.match(f.state.issues[0].body, /GUI retry\): waived by path policy/);
+});
+
+test('drafts never publish any verdict, comment, dismissal or extra-round label change', async () => {
+  for (const draft of [true, undefined]) {
+    for (const verdict of ['approve', 'request_changes', 'wait']) {
+      const f = fixture();
+      f.state.pull.draft = draft;
+      f.state.reviews.push({ id: 7, user: { login: 'review[bot]' }, state: 'CHANGES_REQUESTED', body: marker });
+      await assert.rejects(publishResult({ head_sha: head, verdict, marker, findings: [], consume_extra_round_label: true }, {
+        repository: 'o/r', number: 1, botLogin: 'review[bot]', request: f.request,
+        evidenceLoader: () => assert.fail('Unexpected evidence collection'),
+      }), ReviewStopped);
+      assert.deepEqual(f.state.writes, []);
+      assert.equal(f.state.reviews[0].state, 'CHANGES_REQUESTED');
+    }
+  }
+});
+
+test('conversion after checklist write blocks approval even with unchanged head', async () => {
+  const f = fixture();
+  const request = async (path, options) => {
+    const result = await f.request(path, options);
+    if (f.state.writes.length) f.state.pull.draft = true;
+    return result;
+  };
+  await assert.rejects(publishResult({ head_sha: head, verdict: 'approve', marker, findings: [] }, {
+    repository: 'o/r', number: 1, botLogin: 'review[bot]', request, evidenceLoader: async () => ({}),
+  }), ReviewStopped);
+  assert.deepEqual(f.state.writes.map(write => write.path), ['/repos/o/r/issues/1/comments']);
 });

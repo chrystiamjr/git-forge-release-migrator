@@ -2,9 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { captureReviewBinding, readHumanDecision, readReviewBindings } from './ticket-human-review.mjs';
-import { activeHumanDecision, canComplete } from './ticket-pr-policy.mjs';
+import { activeHumanDecision } from './ticket-pr-policy.mjs';
 import { handleEvent } from './ticket-delivery-event.mjs';
-import { syncTicket } from './ticket-pr-sync.mjs';
 
 const config = JSON.parse(await readFile(new URL('../.github/ticket-delivery.json', import.meta.url), 'utf8'));
 const head = 'a'.repeat(40);
@@ -14,7 +13,12 @@ function fixture() {
     created_at: '2026-10-09T12:00:00Z', updated_at: '2026-10-09T12:00:00Z', html_url: 'https://github.com/example/comment/42',
     issue_url: `https://api.github.com/repos/${config.repository}/issues/72` };
   const pull = { number: 72, state: 'open', merged: false, body: 'Process plan: LOCAL-optional-review-sha', updated_at: comment.created_at,
-    head: { sha: head }, base: { ref: 'main', repo: { full_name: config.repository } } };
+    head: { sha: head, ref: 'fix/review', repo: { full_name: config.repository } },
+    base: { ref: 'main', repo: { full_name: config.repository } } };
+  const activity = [{ ref: 'refs/heads/fix/review', after: head, timestamp: '2026-10-09T11:58:30Z' }];
+  const revision = { sha: head, commit: { committer: { date: '2026-10-09T11:58:00Z' } } };
+  const check = { app: { slug: 'github-actions' }, head_sha: head, started_at: '2026-10-09T11:59:00Z',
+    pull_requests: [{ number: pull.number, head: { sha: head } }] };
   const runs = [];
   const writes = [];
   const api = { async gh(path, method, body) {
@@ -24,14 +28,73 @@ function fixture() {
       return runs.at(-1);
     }
     if (method === 'PATCH') { Object.assign(runs.find((run) => path.endsWith(`/${run.id}`)), body); return {}; }
-    if (path.includes('/check-runs')) return { check_runs: runs.filter((run) => run.head_sha === pull.head.sha) };
+    if (path.includes('/check-runs')) return { check_runs: [check, ...runs].filter((run) => run.head_sha === pull.head.sha) };
+    if (path === `/repos/${config.repository}/commits/${pull.head.sha}`) return structuredClone(revision);
+    if (path === `/repos/${config.repository}/activity?ref=refs%2Fheads%2Ffix%2Freview&direction=desc&per_page=1`) return activity;
     if (path.includes('/issues/comments/')) return structuredClone(comment);
     if (path.includes('/issues/72/comments')) return [structuredClone(comment)];
     return structuredClone(pull);
   }, async yt() { throw new Error('Standalone PR must not access tracker'); } };
   const event = { action: 'created', repository: { full_name: config.repository }, issue: { number: 72, pull_request: {} }, comment: structuredClone(comment) };
-  return { api, pull, comment, event, runs, writes };
+  return { api, pull, comment, event, runs, writes, revision, check, activity };
 }
+
+test('PR metadata updates after /reviewed do not invalidate the unchanged head', async () => {
+  for (const updated of ['2026-10-09T12:00:01Z', '2026-10-09T12:30:00Z']) {
+    const f = fixture();
+    f.pull.updated_at = updated;
+    assert.equal((await handleEvent(f.api, config, f.event)).status, 'reviewed');
+    assert.equal(f.runs[0].head_sha, head);
+  }
+});
+
+test('a force push back to a previously checked head cannot capture a delayed review', async () => {
+  const f = fixture();
+  f.activity[0] = { ...f.activity[0], activity_type: 'force_push', before: 'b'.repeat(40), timestamp: '2026-10-09T12:00:01Z' };
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'pending');
+  assert.deepEqual(f.writes.map(run => run.name), ['human-review']);
+});
+
+test('fork PRs require an explicit SHA even if a check lists the PR', async () => {
+  const f = fixture();
+  f.pull.head.repo.full_name = 'contributor/fork';
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'pending');
+  assert.match(f.runs[0].output.summary, /fork/i);
+  f.comment.body = f.event.comment.body = `/reviewed ${head}`;
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'reviewed');
+  assert.deepEqual(f.writes.map(run => run.name), ['human-review']);
+});
+
+test('automatic capture tolerates only small commit clock skew and requires prior PR head evidence', async () => {
+  const skew = fixture();
+  skew.revision.commit.committer.date = '2026-10-09T12:00:02Z';
+  await captureReviewBinding(skew.api, config, skew.pull, skew.event);
+  assert.equal(skew.writes.length, 1);
+  for (const mutate of [
+    (f) => { f.revision.commit.committer.date = '2026-10-09T12:00:03Z'; },
+    (f) => { f.revision.commit.committer.date = 'invalid'; },
+    (f) => { f.revision.sha = 'b'.repeat(40); },
+    (f) => { f.check.started_at = '2026-10-09T12:00:01Z'; },
+    (f) => { f.check.pull_requests = []; },
+    (f) => { f.check.pull_requests[0].number++; },
+    (f) => { f.check.pull_requests[0].head.sha = 'b'.repeat(40); },
+    (f) => { f.check.app.slug = 'other'; },
+    (f) => { f.activity.length = 0; },
+    (f) => { f.activity[0].timestamp = f.comment.created_at; },
+    (f) => { f.activity[0].timestamp = 'invalid'; },
+    (f) => { f.activity[0].after = 'b'.repeat(40); },
+    (f) => { f.activity[0].ref = 'refs/heads/other'; },
+    (f) => {
+      f.comment.created_at = f.comment.updated_at = 'invalid';
+      f.event.comment = structuredClone(f.comment);
+    },
+  ]) {
+    const f = fixture();
+    mutate(f);
+    await captureReviewBinding(f.api, config, f.pull, f.event);
+    assert.equal(f.writes.length, 0, String(mutate));
+  }
+});
 
 test('bare review persists a verified head binding, is idempotent and survives a new process', async () => {
   const f = fixture();
@@ -48,22 +111,24 @@ test('bare review persists a verified head binding, is idempotent and survives a
 
 test('workflow accepts bare review but never binds it again after a push or event replay', async () => {
   const f = fixture();
-  await handleEvent(f.api, config, f.event, false);
+  await handleEvent(f.api, config, f.event);
   assert.equal(f.runs.find((run) => run.name === 'human-review').conclusion, 'success');
   f.pull.head.sha = 'b'.repeat(40);
   f.pull.updated_at = '2026-10-09T12:01:00Z';
-  await handleEvent(f.api, config, f.event, false);
+  // The new push contains an older commit. Replaying the original comment must still fail.
+  f.revision.sha = f.check.head_sha = f.check.pull_requests[0].head.sha = f.pull.head.sha;
+  f.check.started_at = f.pull.updated_at;
+  await handleEvent(f.api, config, f.event);
   assert.equal(f.writes.filter((run) => run.name.startsWith('human-review-record-')).length, 1);
   assert.equal(f.runs.find((run) => run.name === 'human-review' && run.head_sha === f.pull.head.sha).conclusion, 'failure');
   f.comment.body = `/reviewed ${f.pull.head.sha}`;
   f.comment.created_at = f.comment.updated_at = '2026-10-09T12:02:00Z';
-  await handleEvent(f.api, config, { repository: f.event.repository, pull_request: { number: 72 } }, false);
+  await handleEvent(f.api, config, { repository: f.event.repository, pull_request: { number: 72 } });
   assert.equal(f.runs.find((run) => run.name === 'human-review' && run.head_sha === f.pull.head.sha).conclusion, 'success');
 });
 
-test('delayed, closed, edited, unauthorized, wrong-issue and non-created comments cannot create a binding', async () => {
+test('closed, edited, unauthorized, wrong-issue and non-created comments cannot create a binding', async () => {
   for (const mutate of [
-    (f) => { f.pull.updated_at = '2026-10-09T12:01:00Z'; },
     (f) => { f.pull.state = 'closed'; f.pull.merged = true; },
     (f) => { f.comment.updated_at = '2026-10-09T12:01:00Z'; },
     (f) => { f.comment.user.type = 'Bot'; },
@@ -109,51 +174,56 @@ test('missing, forged, malformed or duplicate receipts never count as human appr
   assert.equal(await readHumanDecision(f.api, config, f.pull, [f.comment]), null);
 });
 
-test('receipt needs readback; completion rejects binding recorded after merge', async () => {
+test('a binding requires a successful readback', async () => {
   const f = fixture();
   const original = f.api.gh;
   f.api.gh = (path, method, body) => method === 'POST' ? Promise.resolve({}) : original(path, method, body);
   await assert.rejects(captureReviewBinding(f.api, config, f.pull, f.event), /not verified/);
   f.api.gh = original;
   await captureReviewBinding(f.api, config, f.pull, f.event);
-  const decision = await readHumanDecision(f.api, config, f.pull, [f.comment]);
-  const checks = [...config.requiredChecks, 'resolved-conversations'].map((name) => ({ name, passed: true }));
-  const merged = { ...f.pull, merged: true, merged_at: '2026-10-09T12:05:00Z', merge_commit_sha: 'c'.repeat(40), merged_by: { type: 'User', login: 'chrystiamjr' } };
-  assert.equal(canComplete(merged, { ...decision, recorded_at: '2026-10-09T12:03:00Z' }, checks, config), true);
-  assert.equal(canComplete(merged, { ...decision, recorded_at: '2026-10-09T12:06:00Z' }, checks, config), false);
   assert.equal((await readReviewBindings(f.api, config, f.pull)).length, 1);
 });
 
-test('tracker completion consumes the same persisted automatic review after a human merge', async () => {
+function decision(body = `/reviewed ${head}`) {
+  return { id: 1, body, user: { type: 'User', login: 'chrystiamjr' }, author_association: 'OWNER', created_at: '2026-10-08T12:00:00Z', updated_at: '2026-10-08T12:00:00Z', html_url: 'https://github.com/example/review' };
+}
+test('human attestation excludes bots, unauthorized users, stale SHA and edited/revoked records', () => {
+  assert.ok(activeHumanDecision([decision()], head, config.humanReviewers));
+  assert.equal(activeHumanDecision([decision()], 'b'.repeat(40), config.humanReviewers), null);
+  assert.equal(activeHumanDecision([{ ...decision(), user: { login: 'chrystiamjr', type: 'Bot' } }], head, config.humanReviewers), null);
+  assert.equal(activeHumanDecision([{ ...decision(), user: { login: 'other', type: 'User' } }], head, config.humanReviewers), null);
+  assert.equal(activeHumanDecision([{ ...decision(), updated_at: '2026-10-08T13:00:00Z' }], head, config.humanReviewers), null);
+  const revoke = { ...decision(`/revoke-review ${head}`), id: 2, created_at: '2026-10-08T13:00:00Z', updated_at: '2026-10-08T13:00:00Z' };
+  assert.equal(activeHumanDecision([decision(), revoke], head, config.humanReviewers), null);
+  assert.equal(activeHumanDecision([], head, config.humanReviewers), null);
+});
+
+test('a temporarily unlisted receipt is read back before publishing the current human decision', async () => {
   const f = fixture();
-  await captureReviewBinding(f.api, config, f.pull, f.event);
-  f.pull.body = `YouTrack: https://${config.youtrackHost}/issue/GFRM-23`;
-  f.pull.user = { login: 'chrystiamjr' };
-  f.pull.head.repo = { full_name: config.repository };
-  f.pull.head.ref = 'feat/optional-review-sha';
-  f.pull.html_url = `https://github.com/${config.repository}/pull/72`;
-  Object.assign(f.pull, { state: 'closed', merged: true, merge_commit_sha: 'c'.repeat(40),
-    merged_at: new Date(Date.now() + 60000).toISOString(), merged_by: { login: 'chrystiamjr', type: 'User' } });
-  for (const name of config.requiredChecks) f.runs.push({ name, head_sha: head, status: 'completed', conclusion: 'success', app: { slug: 'github-actions' } });
-  const original = f.api.gh;
-  f.api.gh = (path, ...args) => path === '/graphql' ? Promise.resolve({ data: { repository: { pullRequest: {
-    reviewThreads: { nodes: [], pageInfo: { hasNextPage: false } } } } } }) : original(path, ...args);
-  let state = 'Review';
-  const comments = [];
-  f.api.yt = async (path, method, body) => {
-    if (path.startsWith('/api/users/me')) return { id: 'automation' };
-    if (path.includes('/comments')) {
-      if (method === 'POST') {
-        if (comments.length) comments[0].text = body.text;
-        else comments.push({ id: '7-1', text: body.text, author: { id: 'automation' } });
-      }
-      return comments;
+  const gh = f.api.gh;
+  let hideNextReceipt = true;
+  f.api.gh = (path, method, body) => {
+    if (hideNextReceipt && path.includes('filter=all') && f.runs.length) {
+      hideNextReceipt = false;
+      return Promise.resolve({check_runs: []});
     }
-    if (path === '/api/commands') state = body.query.split(' ').at(-1);
-    return { customFields: [{ name: config.stateField, value: { name: state } }] };
+    return gh(path, method, body);
   };
-  const result = await syncTicket(f.api, config, { action: 'merge', number: 72, apply: true, enabled: true });
-  assert.equal(result.complete, true);
-  assert.equal(state, 'Done');
-  assert.match(comments[0].text, /Human review: https:\/\/github.com\/example\/comment\/42/);
+  await handleEvent(f.api, config, f.event);
+  assert.equal(f.writes.filter(row => row.name.startsWith('human-review-record-')).length, 1);
+  assert.equal(f.runs.find(row => row.name === 'human-review').conclusion, 'success');
+});
+
+test('control-room records human review with the same head binding as main', async () => {
+  const f = fixture();
+  f.pull.base.ref = 'control-room';
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'reviewed');
+  assert.equal(f.runs[0].head_sha, head);
+});
+
+test('unrelated base branches cannot publish delivery checks', async () => {
+  const f = fixture();
+  f.pull.base.ref = 'other';
+  assert.equal((await handleEvent(f.api, config, f.event)).status, 'not_applicable');
+  assert.deepEqual(f.writes, []);
 });

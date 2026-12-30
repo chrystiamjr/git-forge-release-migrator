@@ -1,0 +1,51 @@
+{
+  "ticket": "GFRM-26",
+  "journey": "recover-partial-migration-in-gui",
+  "platform": "macos",
+  "source": "github",
+  "destination": "gitlab",
+  "scenarios": [
+    {
+      "id": "happy-path",
+      "criterion": "Retry the failed tag from the Results screen and reflect the actual destination outcome.",
+      "precondition": "Release the injected fault after recording the partial result.",
+      "action": "Click Retry Failed Tags after the initial partial migration.",
+      "expected": "Only v2.0.0 is written on retry. Both tags point to their commits, both release notes match, and the linked attachment has the expected bytes.",
+      "expected_outcome": "success",
+      "required_artifacts": [
+        "destination.json",
+        "partial/window.png",
+        "partial/destination.json",
+        "partial/summary.json",
+        "partial/failed-tags.txt",
+        "partial/migration-log.jsonl",
+        "resumed/window.png",
+        "resumed/destination.json",
+        "resumed/summary.json",
+        "resumed/failed-tags.txt",
+        "resumed/migration-log.jsonl"
+      ]
+    },
+    {
+      "id": "bad-path",
+      "criterion": "Retry the failed tag from the Results screen and reflect the actual destination outcome.",
+      "precondition": "Keep the injected HTTP 503 active through the retry.",
+      "action": "Click Retry Failed Tags after the initial partial migration.",
+      "expected": "Only v2.0.0 is attempted on retry. Its creation is rejected again. The destination retains the first tag and release, and Results shows a retryable failure for v2.0.0.",
+      "expected_outcome": "partial_failure",
+      "required_artifacts": [
+        "destination.json",
+        "partial/window.png",
+        "partial/destination.json",
+        "partial/summary.json",
+        "partial/failed-tags.txt",
+        "partial/migration-log.jsonl",
+        "resumed/window.png",
+        "resumed/destination.json",
+        "resumed/summary.json",
+        "resumed/failed-tags.txt",
+        "resumed/migration-log.jsonl"
+      ]
+    }
+  ]
+}

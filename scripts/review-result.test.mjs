@@ -12,7 +12,7 @@ async function fixture(t) {
   t.after(() => rm(directory, { recursive: true, force: true }));
   const env = { GITHUB_REPOSITORY: 'o/r', PR_NUMBER: '1', REVIEW_EXPECTED_HEAD: head,
     REVIEW_RESULT_PATH: join(directory, 'download', 'review.json'), GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '2' };
-  const pull = { state: 'open', head: { sha: head } };
+  const pull = { state: 'open', draft: false, head: { sha: head } };
   const request = async (path, options) => {
     assert.equal(path, '/repos/o/r/pulls/1');
     assert.equal(options, undefined);
@@ -53,8 +53,8 @@ test('truncated or incorrectly bound analysis cannot be published as approval', 
   }
 });
 
-test('fallback recovery skips closed, merged, and superseded PRs', async (t) => {
-  for (const change of [{ state: 'closed' }, { merged: true }, { head: { sha: 'new' } }]) {
+test('fallback recovery skips drafts, unknown readiness, closed, merged, and superseded PRs', async (t) => {
+  for (const change of [{ draft: true }, { draft: undefined }, { state: 'closed' }, { merged: true }, { head: { sha: 'new' } }]) {
     const f = await fixture(t);
     Object.assign(f.pull, change);
     assert.equal((await ensureReviewResult(f.env, f.request)).verdict, 'skip');

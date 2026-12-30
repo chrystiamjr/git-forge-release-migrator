@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:gfrm_gui/src/application/run/contracts/desktop_run_controller.dart';
 import 'package:gfrm_gui/src/core/widgets/atoms/gfrm_button.dart';
@@ -14,12 +15,16 @@ final class NewMigrationOptionsStep extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.runController,
+    required this.matchingTags,
+    required this.retryPreview,
     super.key,
   });
 
   final NewMigrationWizardState state;
   final NewMigrationWizardController controller;
   final DesktopRunController runController;
+  final AsyncValue<List<String>> matchingTags;
+  final VoidCallback retryPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -89,7 +94,7 @@ final class NewMigrationOptionsStep extends StatelessWidget {
           ),
         ),
         SizedBox(height: unit.s6),
-        MatchingTagsPreviewSection(tags: state.matchingTags),
+        MatchingTagsPreviewSection(tags: matchingTags, onRetry: retryPreview),
         SizedBox(height: unit.s6),
         Text('RunRequest preview', style: Theme.of(context).textTheme.headlineSmall),
         SizedBox(height: unit.s2),

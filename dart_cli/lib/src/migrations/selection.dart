@@ -63,8 +63,12 @@ final class SelectionService {
     }
 
     final List<String> sorted = tags.toList(growable: true)..sort(semverCompare);
+    return filterTagRange(sorted, fromTag, toTag);
+  }
+
+  static List<String> filterTagRange(List<String> eligibleTags, String fromTag, String toTag) {
     final List<String> selected = <String>[];
-    for (final String tag in sorted) {
+    for (final String tag in eligibleTags) {
       if (fromTag.isNotEmpty && !SemverUtils.versionLe(fromTag, tag)) {
         continue;
       }

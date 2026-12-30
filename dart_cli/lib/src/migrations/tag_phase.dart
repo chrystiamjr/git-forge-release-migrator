@@ -175,6 +175,10 @@ class TagPhaseRunner {
       MigrationContext ctx, String tag) async {
     final Map<String, dynamic>? releasePayload = SelectionService.releaseByTag(ctx.releases, tag);
     final CanonicalRelease canonical = ctx.source.toCanonicalRelease(releasePayload ?? <String, dynamic>{});
+    final String? preflightSha = ctx.preflightTagShas[tag];
+    if (preflightSha != null) {
+      return (canonical: canonical, commitSha: preflightSha);
+    }
     try {
       final String commitSha = await ctx.source.resolveCommitShaForMigration(
         ctx.sourceRef,
