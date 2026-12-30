@@ -28,7 +28,7 @@ For branches in this repository, post `/reviewed` after a GitHub Actions check s
 
 For PRs from forks, use `/reviewed <full-current-head-sha>` after reviewing that revision. Use the same command if GitHub cannot confirm the check or branch activity.
 
-Quality Checks compares production coverage with an isolated fixed-base measurement, builds changed EN/PT-BR docs before merge, and runs separate canonical GUI golden comparisons. The aggregate `ticket-validation` check requires core and visual success. Reports and image diagnostics are retained as CI artifacts; proposed baseline updates need human review.
+Quality Checks compares production coverage with an isolated fixed-base measurement, builds changed EN/PT-BR docs before merge, and runs separate canonical GUI golden comparisons. For PRs targeting `control-room` or `main`, `ticket-validation` requires both `test` and `gui-visual` to pass. Promotions to `main` also require `desktop-pilot` to pass. Reports and image diagnostics are retained as CI artifacts; proposed baseline updates need human review.
 
 Linear tracks project work. GitHub CI validates the tested revision independently of tracker credentials, links and state. Ticket Delivery uses trusted default-branch code to verify the maintainer’s decision on the current PR head. The canonical visual comparison runs on macOS 15. A runner migration produces candidate images for human inspection before any baseline update.
 

@@ -48,7 +48,7 @@ Para branches deste repositório, publique `/reviewed` depois que um check do Gi
 
 Para PRs de forks, use `/reviewed <sha-completo-do-head-atual>` após revisar essa versão. Use o mesmo comando se o GitHub não conseguir confirmar o check ou a atividade da branch.
 
-Quality Checks compara cobertura de produção com uma medição isolada do commit-base, compila docs EN/PT-BR alteradas antes do merge e executa comparação de goldens da GUI no ambiente canônico. O check agregado `ticket-validation` exige sucesso de core e visual. Relatórios e imagens ficam em artefatos do CI; alterações de baseline precisam de revisão humana.
+Quality Checks compara cobertura de produção com uma medição isolada do commit-base, compila docs EN/PT-BR alteradas antes do merge e executa comparação de goldens da GUI no ambiente canônico. Nos PRs para `control-room` ou `main`, o check `ticket-validation` exige que `test` e `gui-visual` passem. Nas promoções para `main`, o check `desktop-pilot` também precisa passar. Relatórios e imagens ficam em artefatos do CI; alterações de baseline precisam de revisão humana.
 
 O projeto acompanha o trabalho no Linear. O CI do GitHub valida a revisão testada independentemente de credenciais, vínculos ou estado do tracker. O workflow Ticket Delivery usa código da branch padrão para verificar a decisão do mantenedor no SHA atual do PR. A comparação visual canônica roda no macOS 15. Uma migração de runner gera imagens candidatas para inspeção humana antes de atualizar as referências.
 
