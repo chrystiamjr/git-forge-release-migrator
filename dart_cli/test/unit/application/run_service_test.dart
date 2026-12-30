@@ -29,7 +29,9 @@ import '../../support/runtime_options_fixture.dart';
 import '../../support/temp_dir.dart';
 
 final class _SourceAdapter extends ProviderAdapter {
-  _SourceAdapter({required this.releases});
+  _SourceAdapter({required this.releases, this.resolveTag});
+
+  final String Function(String)? resolveTag;
 
   final List<Map<String, dynamic>> releases;
 
@@ -64,6 +66,9 @@ final class _SourceAdapter extends ProviderAdapter {
     String tag,
     CanonicalRelease canonical,
   ) async {
+    if (resolveTag != null) {
+      return resolveTag!(tag);
+    }
     if (canonical.commitSha.isNotEmpty) {
       return canonical.commitSha;
     }
@@ -159,12 +164,13 @@ final class _TargetAdapter extends ProviderAdapter {
 
 ProviderRegistry _buildRegistry({
   required List<Map<String, dynamic>> releases,
+  String Function(String)? resolveTag,
   Future<void> Function(ProviderRef, String, String, String, CanonicalRelease)? onCreateTag,
   Future<bool> Function(ProviderRef, String, String)? onTagExists,
   Future<bool> Function(ProviderRef, String, String)? onCommitExists,
 }) {
   return ProviderRegistry(<String, ProviderAdapter>{
-    'github': _SourceAdapter(releases: releases),
+    'github': _SourceAdapter(releases: releases, resolveTag: resolveTag),
     'gitlab': _TargetAdapter(
       onCreateTag: onCreateTag,
       onTagExists: onTagExists,
@@ -213,6 +219,79 @@ void main() {
       expect(File(result.summaryPath).existsSync(), isTrue);
       expect(File(result.failedTagsPath).readAsStringSync(), isEmpty);
       expect(result.retryCommand, isEmpty);
+    });
+
+    test('creates the tag at the preflight commit and resolves it again on the next run', () async {
+      const String tag = 'v1.0.0';
+      const String firstSha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const String nextSha = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      final Directory temp = createTempDir('gfrm-run-service-moving-tag-');
+      String sourceSha = firstSha;
+      String targetCommit = firstSha;
+      final List<String> resolutions = <String>[];
+      final List<String> checked = <String>[];
+      final List<String> writes = <String>[];
+      String? destinationTagSha;
+      final ProviderRegistry registry = _buildRegistry(
+        releases: <Map<String, dynamic>>[buildMinimalReleasePayload(tag)],
+        onTagExists: (_, __, ___) async => destinationTagSha != null,
+        resolveTag: (String name) {
+          expect(name, tag);
+          resolutions.add(sourceSha);
+          return sourceSha;
+        },
+        onCommitExists: (_, __, String sha) async {
+          checked.add(sha);
+          sourceSha = nextSha; // The source ref moves after the preflight lookup.
+          return sha == targetCommit;
+        },
+        onCreateTag: (_, __, String name, String sha, ___) async {
+          expect(name, tag);
+          writes.add(sha);
+          if (sha != targetCommit) {
+            throw StateError('Unknown destination commit $sha');
+          }
+          destinationTagSha = sha;
+        },
+      );
+      final RunService service = RunService(logger: createSilentLogger(), registryFactory: (_) => registry);
+      Future<RunResult> migrate(String directory) =>
+          service.run(RunRequest(options: buildRuntimeOptions(workdir: directory, skipReleaseMigration: true)));
+
+      final RunResult first = await migrate('${temp.path}/first');
+      expect(checked, <String>[firstSha]);
+      expect(writes, <String>[firstSha]);
+      expect(first.status, RunStatus.success);
+
+      // The destination tag is removed and the new commit becomes available between runs.
+      destinationTagSha = null;
+      targetCommit = nextSha;
+      final RunResult next = await migrate('${temp.path}/next');
+      expect(next.status, RunStatus.success);
+      expect(resolutions, <String>[firstSha, nextSha]);
+      expect(checked, <String>[firstSha, nextSha]);
+      expect(writes, <String>[firstSha, nextSha]);
+    });
+
+    test('an unresolved tag cannot acquire an unchecked commit during creation', () async {
+      final Directory temp = createTempDir('gfrm-run-service-empty-tag-');
+      int resolutions = 0;
+      final List<String> writes = <String>[];
+      final RunService service = RunService(
+        logger: createSilentLogger(),
+        registryFactory: (_) => _buildRegistry(
+          releases: <Map<String, dynamic>>[buildMinimalReleasePayload('v1.0.0')],
+          resolveTag: (_) => ++resolutions == 1 ? '' : 'unchecked',
+          onCreateTag: (_, __, ___, String sha, ____) async => writes.add(sha),
+        ),
+      );
+      final RunResult result = await service.run(
+        RunRequest(options: buildRuntimeOptions(workdir: temp.path, skipReleaseMigration: true)),
+      );
+      expect(writes, isEmpty);
+      expect(resolutions, 1);
+      expect(result.status, RunStatus.partialFailure);
+      expect(File(result.failedTagsPath).readAsLinesSync(), <String>['v1.0.0']);
     });
 
     test('emits ordered runtime events for successful migrate flow when sinks are registered', () async {

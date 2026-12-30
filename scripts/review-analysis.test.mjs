@@ -13,7 +13,7 @@ async function analysisFixture(t) {
   t.after(() => { for (const [key, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
   } });
-  const state = { failure: null, priorBlocker: false, files: [] };
+  const state = { draft: false, failure: null, priorBlocker: false, files: [] };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const path = new URL(url).pathname;
     let data;
@@ -33,7 +33,7 @@ async function analysisFixture(t) {
       return Response.json({ data });
     }
     if (path === '/repos/o/r/pulls/1') data = {
-      state: 'open', head: { sha: head }, base: { sha: 'b'.repeat(40) }, user: { login: 'o' }, labels: [],
+      state: 'open', draft: state.draft, head: { sha: head }, base: { sha: 'b'.repeat(40) }, user: { login: 'o' }, labels: [],
     };
     else if (path.endsWith('/files')) data = state.files;
     else if (path.endsWith('/reviews')) data = state.priorBlocker ? [{
@@ -102,4 +102,12 @@ test('production PR normalization reaches real snapshot preparation in shadow mo
   assert.equal(snapshotCalls, 2);
   assert.equal(result.llm.verification.status, 'complete');
   assert.equal(result.head_sha, head);
+});
+
+test('draft or unknown readiness stops deterministic approval and model calls before file analysis', async (t) => {
+  const { runReview, state } = await analysisFixture(t);
+  const { ReviewStopped } = await import('./review-lifecycle.mjs');
+  for (state.draft of [true, undefined, null, 'false']) {
+    await assert.rejects(runReview({ aiReviewer: () => assert.fail('Unexpected AI review') }), ReviewStopped);
+  }
 });

@@ -16,6 +16,8 @@ permissions:
 
 jobs:
   test-gate:
+    outputs:
+      publish: ${{ steps.train.outputs.publish }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     if: github.actor != 'dependabot[bot]'
@@ -25,6 +27,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify the merged integration snapshot
+        id: train
+        run: |
+          if git cat-file -e HEAD^1:.github/workflows/promote-control-room.yml 2>/dev/null; then
+            node scripts/release-train.mjs verify-merge
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ./.github/actions/flutter-setup
 
       - uses: ./.github/actions/quality-check
@@ -33,6 +43,7 @@ jobs:
     name: Semantic Release
     runs-on: ubuntu-latest
     needs: test-gate
+    if: needs.test-gate.outputs.publish == 'true'
     timeout-minutes: 15
     outputs:
       new_release_published: ${{ steps.semantic.outputs.new_release_published }}
@@ -107,7 +118,7 @@ jobs:
 
       - name: Run semantic-release
         id: semantic
-        uses: cycjimmy/semantic-release-action@v6
+        uses: cycjimmy/semantic-release-action@v8
         with:
           semantic_version: 25
         env:
@@ -168,9 +179,11 @@ jobs:
             chmod +x "$OUT"
           fi
 
-          echo "OUT=$OUT" >> "$GITHUB_ENV"
-          echo "PLATFORM=${{ matrix.platform }}" >> "$GITHUB_ENV"
-          echo "ARCHIVE_NAME=${{ matrix.archive_name }}" >> "$GITHUB_ENV"
+          {
+            echo "OUT=$OUT"
+            echo "PLATFORM=${{ matrix.platform }}"
+            echo "ARCHIVE_NAME=${{ matrix.archive_name }}"
+          } >> "$GITHUB_ENV"
 
       - name: Validate macOS binary architecture
         if: matrix.is_macos
@@ -363,7 +376,7 @@ jobs:
       - name: Generate SHA256 checksums
         run: |
           cd release-assets
-          sha256sum *.zip > checksums-sha256.txt
+          sha256sum -- *.zip > checksums-sha256.txt
 
       - name: Upload archives and checksums to GitHub release
         env:

@@ -17,7 +17,7 @@ function fixture() {
   const state = { head, comments: [], writes: [], closed: false, changeBeforeWrite: false };
   const request = async (path, options = {}) => {
     if (path === '/repos/o/r/pulls/1') {
-      return { state: state.closed ? 'closed' : 'open', head: { sha: state.head } };
+      return { state: state.closed ? 'closed' : 'open', draft: false, head: { sha: state.head } };
     }
     if (options.method) {
       const body = JSON.parse(options.body).body;
@@ -189,4 +189,54 @@ test('terminal progress distinguishes a completed review with findings from unav
   const { state, request } = fixture();
   await handleReviewEvent(event, 'progress', { ...env, REVIEW_PROGRESS_PHASE: 'cancelled' }, request);
   assert.equal(checklistMetadata(state.comments[0].body).progress.phase, 'cancelled');
+});
+
+test('workflow eligibility requires a live ready PR and resumes on ready_for_review', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'review-guard-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const output = join(dir, 'output');
+  const env = { GITHUB_REPOSITORY: 'o/r', PR_NUMBER: '1', GITHUB_OUTPUT: output };
+  const event = { workflow_run: { head_sha: head } };
+  await writeFile(output, '');
+  for (const draft of [true, null, undefined, 'false', false]) {
+    const request = async (path) => {
+      assert.equal(path, '/repos/o/r/pulls/1');
+      return { state: 'open', draft, head: { sha: head } };
+    };
+    await handleReviewEvent(event, 'guard', env, request);
+    assert.equal(await readFile(output, 'utf8'), draft === false ? `eligible=true\nnumber=1\nhead=${head}\n` : '');
+  }
+});
+
+test('a converted draft cancels the matching review, a delayed event never cancels a ready PR', async () => {
+  for (const draft of [true, false]) {
+    const cancelled = [];
+    const request = async (path, options = {}) => {
+      if (path === '/repos/o/r/pulls/1') return { state: 'open', draft, head: { sha: head } };
+      if (options.method === 'POST') return cancelled.push(path);
+      return { workflow_runs: [{ id: 3, display_title: 'PR review #1' }, { id: 4, display_title: 'PR review #10' }] };
+    };
+    await handleReviewEvent({ action: 'converted_to_draft', pull_request: { number: 1 } },
+      'close', { GITHUB_REPOSITORY: 'o/r' }, request);
+    assert.deepEqual(cancelled, draft ? ['/repos/o/r/actions/runs/3/cancel'] : []);
+  }
+});
+
+test('draft lifecycle suppresses bot writes while native CI still handles ready_for_review', async () => {
+  const workflow = await readFile(new URL('../.github/workflows/pr-review-lifecycle.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /types: .*converted_to_draft/);
+  assert.match(workflow, /checklist:\s+if: .*pull_request\.draft == false/);
+  assert.match(workflow, /cancel:\s+if: .*'converted_to_draft'/);
+  const ci = await readFile(new URL('../.github/workflows/quality-checks.yml', import.meta.url), 'utf8');
+  assert.match(ci, /types: .*ready_for_review/);
+  for (const mode of ['checklist', 'progress', 'evidence', 'enforce']) {
+    let reads = 0;
+    await handleReviewEvent({ pull_request: { number: 1, head: { sha: head } } }, mode, env, async (path, options) => {
+      assert.equal(path, '/repos/o/r/pulls/1');
+      assert.equal(options, undefined);
+      reads++;
+      return { state: 'open', draft: true, head: { sha: head } };
+    });
+    assert.equal(reads, 1);
+  }
 });

@@ -8,6 +8,7 @@ import 'package:gfrm_gui/src/features/new_migration/presentation/organisms/new_m
 import 'package:gfrm_gui/src/features/new_migration/presentation/organisms/new_migration_preflight_step.dart';
 import 'package:gfrm_gui/src/features/new_migration/presentation/organisms/new_migration_source_target_step.dart';
 import 'package:gfrm_gui/src/runtime/run/providers/desktop_run_controller_provider.dart';
+import 'package:gfrm_gui/src/features/new_migration/application/source_release_tags_provider.dart';
 import 'package:gfrm_gui/src/theme/gfrm_app_theme.dart';
 
 class NewMigrationPage extends ConsumerWidget {
@@ -18,6 +19,7 @@ class NewMigrationPage extends ConsumerWidget {
     final NewMigrationWizardState state = ref.watch(newMigrationWizardProvider);
     final NewMigrationWizardController controller = ref.read(newMigrationWizardProvider.notifier);
     final DesktopRunController runController = ref.watch(desktopRunControllerProvider);
+    final matchingTags = state.step == 1 ? const AsyncLoading<List<String>>() : ref.watch(matchingReleaseTagsProvider);
     final unit = GfrmAppTheme.unit;
 
     return SingleChildScrollView(
@@ -30,8 +32,19 @@ class NewMigrationPage extends ConsumerWidget {
           SizedBox(height: unit.s6),
           if (state.step == 1) NewMigrationSourceTargetStep(state: state, controller: controller),
           if (state.step == 2)
-            NewMigrationOptionsStep(state: state, controller: controller, runController: runController),
-          if (state.step == 3) NewMigrationPreflightStep(state: state, controller: controller),
+            NewMigrationOptionsStep(
+              state: state,
+              controller: controller,
+              runController: runController,
+              matchingTags: matchingTags,
+              retryPreview: () => ref.invalidate(sourceReleaseTagsProvider),
+            ),
+          if (state.step == 3)
+            NewMigrationPreflightStep(
+              state: state,
+              controller: controller,
+              selectedTagCount: matchingTags.asData?.value.length,
+            ),
         ],
       ),
     );

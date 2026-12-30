@@ -3,6 +3,18 @@ sidebar_position: 3
 title: CI e Release
 ---
 
+## Fluxo de releases
+
+Abra os PRs de desenvolvimento para `control-room`. Cada PR passa pelas verificações principais, testes
+visuais e revisão humana. O cenário de nova tentativa no desktop é informativo quando selecionado.
+Os merges de integração acumulam mudanças sem publicar versões.
+
+Às sextas-feiras às 16h de Brasília ou por execução manual, **Promote Control Room** abre um único PR
+de `release/control-room` para `main` com os commits pendentes. Novos merges atualizam o PR aberto.
+Revise o novo commit. A aceitação do desktop é obrigatória nessa etapa. Use um commit de merge.
+Após o merge, o semantic-release calcula a versão e atualiza o changelog, a tag e os artefatos quando aplicável.
+Mudanças apenas em documentação e CI não geram uma nova versão.
+
 ## Pipelines principais
 
 - `.github/workflows/quality-checks.yml` roda em `pull_request`
@@ -30,10 +42,14 @@ merge na branch padrão. Se o status não puder ser atualizado, consulte o estad
 
 ## Gates de entrega de tickets
 
-Validação local não conclui o ticket. A entrega para em Review com links PR/YouTrack verificados até o mantenedor revisar o head atual e realizar merge manual. No modo solo, um comentário humano `/reviewed` permite à automação registrar o SHA do head atual em um check persistente; `/reviewed <sha>` seleciona a revisão explicitamente; aprovação do bot é auxiliar. Um novo head invalida ambos os modos de revisão; captura automática atrasada fica pendente até novo comentário ou SHA explícito.
+Validação local não conclui o ticket. A entrega para em Review com o PR e suas evidências de aceite até o mantenedor revisar o head atual e realizar merge manual. No modo solo, um comentário humano `/reviewed` permite à automação registrar o SHA do head atual em um check persistente; `/reviewed <sha>` seleciona a revisão explicitamente; aprovação do bot é auxiliar. Um novo head exige nova revisão. Outros comentários e alterações nas etiquetas ou na descrição do PR não invalidam a revisão do mesmo head.
 
-Quality Checks compara cobertura de produção com uma medição isolada do commit-base, compila docs EN/PT-BR alteradas antes do merge e executa comparação de goldens da GUI no ambiente canônico. O check agregado `ticket-validation` exige sucesso de core e visual. Relatórios e imagens ficam em artefatos do CI; alterações de baseline precisam de revisão humana.
+Para branches deste repositório, publique `/reviewed` depois que um check do GitHub Actions começar para o commit atual. A última atualização da branch precisa ser anterior ao comentário, mesmo que um force push restaure um commit antigo.
 
-O workflow Ticket Delivery usa apenas metadados e código confiável da branch padrão. Sua ativação exige secret/opt-in do YouTrack e configuração de checks obrigatórios pelo proprietário após deploy. Desktop nativo e smoke real em forges continuam como evidências de aceitação separadas.
+Para PRs de forks, use `/reviewed <sha-completo-do-head-atual>` após revisar essa versão. Use o mesmo comando se o GitHub não conseguir confirmar o check ou a atividade da branch.
+
+Quality Checks compara cobertura de produção com uma medição isolada do commit-base, compila docs EN/PT-BR alteradas antes do merge e executa comparação de goldens da GUI no ambiente canônico. Nos PRs para `control-room` ou `main`, o check `ticket-validation` exige que `test` e `gui-visual` passem. Nas promoções para `main`, o check `desktop-pilot` também precisa passar. Relatórios e imagens ficam em artefatos do CI; alterações de baseline precisam de revisão humana.
+
+O projeto acompanha o trabalho no Linear. O CI do GitHub valida a revisão testada independentemente de credenciais, vínculos ou estado do tracker. O workflow Ticket Delivery usa código da branch padrão para verificar a decisão do mantenedor no SHA atual do PR. A comparação visual canônica roda no macOS 15. Uma migração de runner gera imagens candidatas para inspeção humana antes de atualizar as referências.
 
 Veja o [playbook de testes](https://github.com/chrystiamjr/git-forge-release-migrator/blob/main/docs/engineering/testing-playbook.md) e o [contrato de entrega](https://github.com/chrystiamjr/git-forge-release-migrator/blob/main/docs/engineering/ticket-delivery.md).

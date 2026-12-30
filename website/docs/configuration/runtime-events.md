@@ -62,7 +62,7 @@ mapped from shared `RunState`. It does not parse terminal output or advance coun
 it displays an empty state; a stream failure displays an update warning while retaining the current snapshot.
 
 Starting a migration from the wizard is still unavailable. This screen observes runs started through the typed
-desktop controller; retry/cancel actions are separate work.
+desktop controller; cancellation remains unavailable.
 
 ## Desktop Migration Results
 
@@ -76,8 +76,10 @@ item identity and reported message, even when a partial failure has no run-level
 Artifact paths for `summary.json`, `failed-tags.txt`, and `migration-log.jsonl` appear only when reported by the
 runtime. The screen displays selectable paths without opening files or checking whether they still exist.
 Retry guidance appears only when the final snapshot supplies a nonempty resume command; a failure count alone does
-not create one. You can select that command for use in a terminal. Executing retries and opening artifacts from the
-GUI remain separate work.
+not create one. You can select that command for use in a terminal. **Retry Failed Tags** is also available when
+the controller confirms a retryable terminal failure, failed tags, retained run context, and existing retry/checkpoint
+files. It calls the shared typed resume path and is disabled while being submitted. See [Resume and Retry](../guides/resume-and-retry.md).
+Opening artifacts from the GUI remains unavailable.
 
 Entering Results after completion shows the current snapshot without waiting for another event. A stream error
 shows a warning while retaining current results; starting a new run replaces the previous results with its pending
@@ -138,3 +140,13 @@ The `run_started` event is emitted as part of the ordered runtime event stream. 
 Use runtime events when you need ordered runtime visibility inside the app, tests, or future GUI layers.
 Use `summary.json`, `failed-tags.txt`, `migration-log.jsonl`, and `gfrm resume` when you need the public operational
 contract for triage and recovery.
+
+## Desktop release tag preview
+
+Opening step 2 of **New Migration** loads releases from the selected source using the source URL,
+token and settings profile entered in the wizard. The preview lists unique `vX.Y.Z` release tags
+in numeric order. Both range limits are inclusive. Editing the range filters the loaded tags locally.
+
+The preview shows when it is loading or when no release matches. If loading fails, choose **Try again**.
+Changing the source repository, source provider, token or profile requires a new lookup. While you type the profile name, the wizard waits for a short pause before querying the source. Previewing is
+read-only and also works with dry run selected.

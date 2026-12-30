@@ -21,15 +21,21 @@ ConsoleLogger createSilentLogger() {
   return ConsoleLogger(quiet: true, jsonOutput: false);
 }
 
-ProviderRegistry buildTestRegistry({List<Map<String, dynamic>> releases = const <Map<String, dynamic>>[]}) {
+typedef ReleaseLookup = Future<List<Map<String, dynamic>>> Function(String url, String token);
+
+ProviderRegistry buildTestRegistry({
+  List<Map<String, dynamic>> releases = const <Map<String, dynamic>>[],
+  ReleaseLookup? lookup,
+}) {
   return ProviderRegistry(<String, ProviderAdapter>{
-    'github': _SourceAdapter(releases: releases),
+    'github': _SourceAdapter(releases: releases, lookup: lookup),
     'gitlab': _TargetAdapter(),
   });
 }
 
 final class _SourceAdapter extends ProviderAdapter {
-  _SourceAdapter({required this.releases});
+  _SourceAdapter({required this.releases, this.lookup});
+  final ReleaseLookup? lookup;
 
   final List<Map<String, dynamic>> releases;
 
@@ -55,7 +61,8 @@ final class _SourceAdapter extends ProviderAdapter {
   CanonicalRelease toCanonicalRelease(Map<String, dynamic> payload) => CanonicalRelease.fromMap(payload);
 
   @override
-  Future<List<Map<String, dynamic>>> listReleases(ProviderRef ref, String token) async => releases;
+  Future<List<Map<String, dynamic>>> listReleases(ProviderRef ref, String token) async =>
+      lookup == null ? releases : await lookup!(ref.rawUrl, token);
 
   @override
   Future<String> resolveCommitShaForMigration(

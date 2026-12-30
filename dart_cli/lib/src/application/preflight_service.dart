@@ -218,6 +218,7 @@ class PreflightService {
   }
 
   Future<List<MissingTargetCommit>> findMissingTargetCommits(MigrationContext ctx) async {
+    ctx.preflightTagShas.clear();
     if (ctx.options.skipTagMigration || ctx.selectedTags.isEmpty) {
       return const <MissingTargetCommit>[];
     }
@@ -239,6 +240,7 @@ class PreflightService {
         canonical,
       );
       if (commitSha.isEmpty) {
+        ctx.preflightTagShas[tag] = commitSha;
         continue;
       }
 
@@ -246,7 +248,9 @@ class PreflightService {
           ? commitAvailability[commitSha]!
           : await ctx.target.commitExists(ctx.targetRef, ctx.options.targetToken, commitSha);
       commitAvailability[commitSha] = exists;
-      if (!exists) {
+      if (exists) {
+        ctx.preflightTagShas[tag] = commitSha;
+      } else {
         missing.add(MissingTargetCommit(tag: tag, commitSha: commitSha));
       }
     }

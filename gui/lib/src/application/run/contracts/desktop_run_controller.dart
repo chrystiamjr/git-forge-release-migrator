@@ -13,11 +13,16 @@ abstract interface class DesktopRunController {
 
   Stream<String> get logStream;
 
+  Future<List<String>> listSourceReleaseTags(DesktopPreflightRequest request);
+
   Future<DesktopPreflightSummary> evaluatePreflight(DesktopPreflightRequest request);
 
   Future<DesktopRunSession> startRun(DesktopRunStartRequest request);
 
   Future<DesktopRunSession> resumeRun(DesktopRunResumeRequest request);
+
+  /// Retry failed tags from the current terminal run using its retained context.
+  Future<DesktopRunSession> retryFailedTags();
 
   Future<DesktopRunActionResult> cancelActiveRun();
 
