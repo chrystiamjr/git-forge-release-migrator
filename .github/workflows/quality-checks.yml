@@ -146,12 +146,25 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Require core and canonical visual evidence
+      - name: Require core and visual checks plus desktop acceptance on main
+        shell: bash
         env:
           CORE_RESULT: ${{ needs.test.result }}
           BASE: ${{ github.base_ref }}
           DESKTOP_RESULT: ${{ needs.desktop-pilot.result }}
           VISUAL_RESULT: ${{ needs.gui-visual.result }}
         run: |
-          [[ "$CORE_RESULT" == success && "$VISUAL_RESULT" == success ]]
-          [[ "$BASE" != main || "$DESKTOP_RESULT" == success ]]
+          exit_code=0
+          require_success() {
+            if [[ "$2" != success ]]; then
+              echo "::error::$1: $2"
+              exit_code=1
+            fi
+          }
+
+          require_success test "$CORE_RESULT"
+          require_success gui-visual "$VISUAL_RESULT"
+          if [[ "$BASE" == main ]]; then
+            require_success desktop-pilot "$DESKTOP_RESULT"
+          fi
+          exit "$exit_code"
