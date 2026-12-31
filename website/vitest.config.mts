@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    reporters: process.env.GFRM_TEST_REPORT === 'json' ? [['json', { stdout: true }]] : undefined,
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     globals: true,
@@ -10,9 +11,9 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@site': path.resolve(__dirname),
-      '@theme': path.resolve(__dirname, 'src/theme'),
-      '@docusaurus': path.resolve(__dirname, 'test/mocks/docusaurus'),
+      '@site': import.meta.dirname,
+      '@theme': path.resolve(import.meta.dirname, 'src/theme'),
+      '@docusaurus': path.resolve(import.meta.dirname, 'test/mocks/docusaurus'),
     },
   },
 });

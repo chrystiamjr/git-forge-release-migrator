@@ -30,8 +30,8 @@ export function parseOptions(args) {
   return options;
 }
 
-function run(command, args, cwd) {
-  const environment = { ...process.env };
+function run(command, args, cwd, env = {}) {
+  const environment = { ...process.env, ...env };
   for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete environment[name];
   const result = spawnSync(command, args, { cwd, env: environment, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
   return { exit: result.status ?? 1, output: `${result.stdout || ''}${result.stderr || ''}${result.error?.message || ''}` };
@@ -82,13 +82,18 @@ export async function main(args = process.argv.slice(2)) {
     if (suite === 'dart') {
       command = 'node'; args = [fileURLToPath(new URL('./run-dart.js', import.meta.url)), 'test', '--reporter=json'];
       directory = join(cwd, 'dart_cli');
-    } else if (suite === 'gui' || suite === 'website') args = [...args, '--reporter=json'];
+    } else if (suite === 'gui') args = [...args, '--reporter=json'];
     else if (suite === 'process') {
       command = 'node'; args = ['--test', `--test-reporter=${fileURLToPath(new URL('./node-test-evidence-reporter.mjs', import.meta.url))}`, 'scripts/*.test.mjs'];
     }
-    const result = run(command, args, directory);
-    const output = redactLog(result.output);
-    if (suite) report.tests.push(...parseTestEvidence(output, suite, cwd));
+    const result = run(command, args, directory, suite === 'website' ? { GFRM_TEST_REPORT: 'json' } : {});
+    let output = redactLog(result.output);
+    const tests = suite ? parseTestEvidence(output, suite, cwd) : [];
+    if (suite === 'website' && result.exit === 0 && !tests.length) {
+      result.exit = 1;
+      output += '\nMissing Vitest JSON test results.\n';
+    }
+    report.tests.push(...tests);
     const log = `${name}.log`;
     await writeFile(join(out, log), output);
     report.checks.push({ name, status: result.exit === 0 ? 'passed' : 'failed', exit_code: result.exit, log, sha256: createHash('sha256').update(output).digest('hex') });
@@ -130,8 +135,8 @@ export async function main(args = process.argv.slice(2)) {
   }
   if (scope.docs) {
     await check('docs-build', 'yarn', ['docs:build']);
-    if (files.some((path) => /^website\/src\//.test(path))) await check('website-tests', 'yarn', ['test:website']);
   }
+  if (scope.websiteTests) await check('website-tests', 'yarn', ['test:website']);
   for (const kind of requiredEvidence(scope)) {
     let evidence;
     try { evidence = JSON.parse(await readFile(join(options['evidence-dir'] || '', `${kind}.json`), 'utf8')); } catch { /* Missing evidence remains pending. */ }

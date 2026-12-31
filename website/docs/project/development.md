@@ -37,7 +37,7 @@ aligned with the site.
 ## Dev Container
 
 The repository ships a Dev Container configuration for VS Code and GitHub Codespaces.
-It installs Flutter 3.41.0, fvm, Node 22.14.0, and all project dependencies automatically.
+It installs Flutter 3.41.0, fvm, Node 24.24.0, and all project dependencies automatically.
 No manual environment setup is required.
 
 **VS Code:**

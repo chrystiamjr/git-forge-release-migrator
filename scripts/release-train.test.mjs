@@ -8,6 +8,21 @@ import { fileURLToPath } from 'node:url';
 import { nextVersion, plan, route } from './release-train.mjs';
 import { promote } from './promote-control-room.mjs';
 import config from '../release.config.cjs';
+import { generateNotes } from '@semantic-release/release-notes-generator';
+
+test('the release preset renders the commit description as well as the version', async () => {
+  const [, options] = config.plugins.find(([name]) => name === '@semantic-release/release-notes-generator');
+  const notes = await generateNotes(options, {
+    cwd: process.cwd(),
+    options: { repositoryUrl: 'https://github.com/owner/repo.git' },
+    commits: [{ hash: 'a'.repeat(40), message: 'fix(cli): retry missing tags' }],
+    lastRelease: { version: '0.1.0', gitTag: 'v0.1.0' },
+    nextRelease: { version: '0.1.1', gitTag: 'v0.1.1' },
+    logger: { log() {} },
+  });
+  assert.match(notes, /0\.1\.1/);
+  assert.match(notes, /retry missing tags/);
+});
 
 test('the generated changelog commit skips CI so it cannot re-enter the promotion gate', () => {
   const [, options] = config.plugins.find(([name]) => name === '@semantic-release/git');
