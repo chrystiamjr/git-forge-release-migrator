@@ -2,7 +2,7 @@
   "name": "gfrm-website",
   "private": true,
   "scripts": {
-    "test": "vitest --config ./vitest.config.ts run",
-    "test:watch": "vitest --config ./vitest.config.ts"
+    "test": "vitest --config ./vitest.config.mts run",
+    "test:watch": "vitest --config ./vitest.config.mts"
   }
 }
