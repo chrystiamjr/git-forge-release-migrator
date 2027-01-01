@@ -133,7 +133,7 @@ jobs:
           trap 'git status --short; git diff --stat' EXIT
           git status --short
           yarn e2e:acceptance --out "$RUNNER_TEMP/desktop-acceptance"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.scope.outputs.applicable == 'true'
         with:
           name: desktop-pilot-${{ github.run_attempt }}
